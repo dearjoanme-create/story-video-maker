@@ -1,0 +1,12 @@
+# Do not share these
+.venv/
+models/
+logs/
+projects/
+settings/local_state.json
+
+build/dist/
+build/work/
+build/msix/
+build/cert/
+portable.txt

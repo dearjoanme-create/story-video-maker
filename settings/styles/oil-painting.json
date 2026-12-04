@@ -1,0 +1,10 @@
+{
+  "id": "oil-painting",
+  "name_zh": "古典油畫",
+  "name_en": "Oil painting",
+  "desc_zh": "古典油畫風：看得見厚薄變化的油彩筆觸與畫布紋理，邊緣柔和；溫暖的金黃光線與明暗層次，色彩飽滿但沉穩，構圖平衡，帶有永恆、寧靜的畫廊感。",
+  "thumb": "oil-painting.jpg",
+  "builtin": true,
+  "style_prompt": "Classical oil painting. Visible, textured brushstrokes with varied paint thickness, subtle impasto in the highlights and softly blended edges, fine canvas weave texture. Warm golden-hour light with gentle chiaroscuro and soft atmospheric perspective in the distance. Rich but restrained palette of ochre, umber, warm gold, olive green and muted blue. Balanced, harmonious composition; timeless, serene, gallery-quality mood.",
+  "negative_prompt": "flat colors, cel shading, cartoon outlines, digital airbrush, 3d render, photo, neon, oversaturated colors, frame, border, horror, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

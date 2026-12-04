@@ -1,0 +1,188 @@
+{
+  "_說明": "預設設定。新影片會複製一份當作自己的設定；在程式裡勾「存成之後新影片的預設值」會改這裡。",
+  "style": {
+    "_說明": "插畫風格。preset = 內建風格代號（見 settings\\styles，例如 watercolor、night-sky）；custom_prompt 有填時，會取代內建風格的畫法描述。avoid = 畫面裡不要出現的東西，每項一個詞。",
+    "preset": "pastel-storybook",
+    "custom_prompt": "",
+    "custom_negative": "",
+    "avoid": [
+      "text",
+      "watermark",
+      "horror"
+    ],
+    "references_folder": "references",
+    "world_notes": ""
+  },
+  "scenes": {
+    "_說明": "場景長度（秒）。pacing 可選 normal（一般）或 calm（平靜、哲思段落較多）。數值是建議範圍，不是強制。",
+    "pacing": "normal",
+    "normal": {
+      "min_sec": 10,
+      "target_sec": 15,
+      "max_sec": 20
+    },
+    "calm": {
+      "min_sec": 30,
+      "target_sec": 45,
+      "max_sec": 60
+    },
+    "pause_break_sec": 0.8,
+    "motion_cycle": [
+      "緩慢推近",
+      "緩慢拉遠",
+      "緩慢推近",
+      "輕微平移"
+    ]
+  },
+  "image": {
+    "_說明": "圖片模型與預算。樣張與重生用即時生成，整批用 Batch（約半價，最長可能 24 小時）。",
+    "provider": "gemini",
+    "model": "gemini-3.1-flash-lite-image",
+    "aspect_ratio": "16:9",
+    "resolution": "1K",
+    "bulk_mode": "batch",
+    "sample_count": 5,
+    "max_references": 3,
+    "budget_per_video_twd": 150,
+    "usd_to_twd": 31,
+    "realtime_concurrency": 3,
+    "max_retries": 3
+  },
+  "video": {
+    "_說明": "aspect = 畫面比例（16:9、9:16、1:1）；resolution = 1080p 或 4K。其他：max_zoom=推拉幅度、crossfade_sec=轉場秒數、fade_out=結尾漸暗。",
+    "fps": 30,
+    "max_zoom": 1.12,
+    "pan_zoom": 1.1,
+    "crossfade_sec": 1.0,
+    "fade_out_enabled": false,
+    "fade_out_duration_sec": 8,
+    "crf": 20,
+    "preset": "veryfast",
+    "audio_bitrate": "192k",
+    "parallel_jobs": "auto",
+    "aspect": "16:9",
+    "resolution": "1080p"
+  },
+  "audio_prep": {
+    "_說明": "整理旁白音檔。preset 選模式：原音（不改音色，只剪輯與統一音量，錄音品質好時用）、自然飽滿（降噪＋補低頻 120 Hz +6 dB）、輕度。low_boost = 補低頻；denoise_db = 降噪強度；max_pause_sec 以上的停頓會縮成 pause_target_sec；retake_words = 唸錯時說的關鍵字，會連同唸錯的那句一起剪掉。 breath_remove = 自動去除換氣聲（時間保留）；breath_reduce_db = 調小多少（60 = 完全去除，20 = 保留一點呼吸感）。",
+    "preset": "原音",
+    "presets": {
+      "原音": {
+        "denoise_db": 0,
+        "low_boost_hz": 120,
+        "low_boost_db": 0,
+        "warmth_hz": 160,
+        "warmth_db": 0,
+        "compress_threshold": 0.125,
+        "compress_ratio": 1,
+        "deess": 0,
+        "gate_range": 1
+      },
+      "自然飽滿": {
+        "denoise_db": 6,
+        "low_boost_hz": 120,
+        "low_boost_db": 6,
+        "warmth_hz": 160,
+        "warmth_db": 1,
+        "compress_threshold": 0.125,
+        "compress_ratio": 1.5,
+        "deess": 0.15,
+        "gate_range": 0.4
+      },
+      "輕度": {
+        "denoise_db": 12,
+        "low_boost_hz": 120,
+        "low_boost_db": 0,
+        "warmth_hz": 160,
+        "warmth_db": 2,
+        "compress_threshold": 0.1,
+        "compress_ratio": 2,
+        "deess": 0.3,
+        "gate_range": 0.2
+      }
+    },
+    "highpass_hz": 70,
+    "target_lufs": -16,
+    "trim_head_keep_sec": 0.5,
+    "trim_tail_keep_sec": 1.0,
+    "shorten_pauses": true,
+    "max_pause_sec": 2.0,
+    "pause_target_sec": 1.2,
+    "retake_cut": true,
+    "retake_words": [
+      "重來"
+    ],
+    "retake_search_sec": 45,
+    "retake_max_cut_sec": 30,
+    "breath_remove": true,
+    "breath_reduce_db": 60,
+    "breath_min_sec": 0.12,
+    "breath_max_sec": 1.5,
+    "retake_fallback_sec": 20,
+    "retake_sound_match": true,
+    "retake_list_short": true
+  },
+  "youtube": {
+    "_說明": "首圖文字樣式。font_name = 首圖字型名稱（空白 = 微軟正黑體）；font_path 可直接填字型檔完整路徑。顏色為 [紅, 綠, 藍]。",
+    "thumbnail": {
+      "font_name": "",
+      "font_path": "",
+      "variants": 3,
+      "text_color": [
+        255,
+        255,
+        255
+      ],
+      "stroke_color": [
+        40,
+        30,
+        60
+      ],
+      "label_color": [
+        255,
+        236,
+        170
+      ]
+    }
+  },
+  "music": {
+    "_說明": "背景配樂（主選單 26）。音樂檔放在設定資料夾或專案資料夾的 music 裡；volume_db 越小越小聲；duck = 旁白說話時自動壓低。",
+    "enabled": false,
+    "volume_db": -18,
+    "duck": true,
+    "fade_in_sec": 3,
+    "fade_out_sec": 8
+  },
+  "subtitle_burn": {
+    "_說明": "字幕燒進影片（主選單 27）。size = 字高佔畫面短邊 %；顏色為 [紅, 綠, 藍]；box = 背景底框；position = bottom / middle / top。",
+    "enabled": false,
+    "font_name": "",
+    "font_path": "",
+    "size": 4.5,
+    "color": [
+      255,
+      255,
+      255
+    ],
+    "outline_color": [
+      20,
+      16,
+      36
+    ],
+    "outline_width": 3,
+    "box": false,
+    "box_color": [
+      0,
+      0,
+      0
+    ],
+    "box_opacity": 45,
+    "position": "bottom",
+    "margin": 7,
+    "max_width": 88
+  },
+  "content": {
+    "type": "story",
+    "people": "back"
+  }
+}

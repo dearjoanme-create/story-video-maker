@@ -1,0 +1,228 @@
+{
+ "_說明": "可選模型清單。price_usd_per_image 是內建價格表（Google 於 2026-10-24、OpenAI 於 2026-11-19 核對），各家可能調整，正式使用前請到官網確認；null 代表官方沒有每張價格。fal.ai 的模型價格由程式即時向 fal 查詢。新增模型：照同樣格式加一筆即可。",
+ "llm": [
+  {
+   "id": "gemini-3.5-flash",
+   "provider": "gemini",
+   "label": "Gemini 3.5 Flash（預設，品質與速度平衡）",
+   "price_usd_per_1m_input_tokens": null,
+   "price_usd_per_1m_output_tokens": null
+  },
+  {
+   "id": "gemini-3.5-flash-lite",
+   "provider": "gemini",
+   "label": "Gemini 3.5 Flash-Lite（便宜、快速）",
+   "price_usd_per_1m_input_tokens": 0.3,
+   "price_usd_per_1m_output_tokens": 2.5
+  },
+  {
+   "id": "gemini-3.1-flash-lite",
+   "provider": "gemini",
+   "label": "Gemini 3.1 Flash-Lite（最便宜）",
+   "price_usd_per_1m_input_tokens": 0.25,
+   "price_usd_per_1m_output_tokens": 1.5
+  },
+  {
+   "id": "gemini-3-flash-preview",
+   "provider": "gemini",
+   "label": "Gemini 3 Flash Preview",
+   "price_usd_per_1m_input_tokens": 0.5,
+   "price_usd_per_1m_output_tokens": 3.0
+  }
+ ],
+ "image": [
+  {
+   "id": "gemini-3.1-flash-lite-image",
+   "provider": "gemini",
+   "label": "Gemini 3.1 Flash Lite Image（預設，最便宜，只有 1K）",
+   "resolutions": [
+    "1K"
+   ],
+   "price_usd_per_image": {
+    "standard": {
+     "1K": 0.0336
+    },
+    "batch": {
+     "1K": 0.0168
+    }
+   },
+   "supports_references": true,
+   "prices_checked": "2026-10-24"
+  },
+  {
+   "id": "gemini-nano-banana-2.1",
+   "provider": "gemini",
+   "label": "Nano Banana 2.1（便宜，可選 2K）",
+   "resolutions": [
+    "1K",
+    "2K",
+    "4K"
+   ],
+   "price_usd_per_image": {
+    "standard": {
+     "1K": 0.0336,
+     "2K": 0.0504,
+     "4K": 0.113
+    },
+    "batch": {
+     "1K": 0.0168,
+     "2K": 0.0252,
+     "4K": 0.0567
+    }
+   },
+   "supports_references": true,
+   "prices_checked": "2026-10-24"
+  },
+  {
+   "id": "gemini-3.1-flash-image",
+   "provider": "gemini",
+   "label": "Gemini 3.1 Flash Image（Nano Banana 2，品質較好，價格約 2 倍）",
+   "resolutions": [
+    "1K",
+    "2K",
+    "4K"
+   ],
+   "price_usd_per_image": {
+    "standard": {
+     "1K": 0.067,
+     "2K": 0.101,
+     "4K": 0.151
+    },
+    "batch": {
+     "1K": 0.034,
+     "2K": 0.05,
+     "4K": 0.076
+    }
+   },
+   "supports_references": true,
+   "prices_checked": "2026-10-24"
+  },
+  {
+   "id": "gpt-image-2.5-flare",
+   "provider": "openai",
+   "label": "OpenAI GPT Image 2.5 Flare（官方建議的預設型號）",
+   "resolutions": [
+    "1K",
+    "2K",
+    "4K"
+   ],
+   "supports_references": true,
+   "price_usd_per_image": {},
+   "prices_checked": "2026-11-19",
+   "price_note": "OpenAI 依 token 計價，沒有公布每張價格"
+  },
+  {
+   "id": "gpt-image-2.5-sunburst",
+   "provider": "openai",
+   "label": "OpenAI GPT Image 2.5 Sunburst",
+   "resolutions": [
+    "1K",
+    "2K",
+    "4K"
+   ],
+   "supports_references": true,
+   "price_usd_per_image": {},
+   "prices_checked": "2026-11-19",
+   "price_note": "OpenAI 依 token 計價，沒有公布每張價格"
+  },
+  {
+   "id": "gpt-image-2",
+   "provider": "openai",
+   "label": "OpenAI GPT Image 2（中等品質）",
+   "resolutions": [
+    "1K"
+   ],
+   "supports_references": true,
+   "price_usd_per_image": {
+    "standard": {
+     "1K": 0.041
+    }
+   },
+   "prices_checked": "2026-11-19"
+  },
+  {
+   "id": "fal-ai/flux/schnell",
+   "provider": "fal",
+   "label": "FLUX Schnell（fal，最便宜、速度快）",
+   "resolutions": [
+    "1K"
+   ],
+   "supports_references": false,
+   "live_price": true
+  },
+  {
+   "id": "fal-ai/flux-2-pro",
+   "provider": "fal",
+   "label": "FLUX.2 Pro（fal，高品質）",
+   "resolutions": [
+    "1K",
+    "2K"
+   ],
+   "supports_references": false,
+   "live_price": true
+  },
+  {
+   "id": "fal-ai/bytedance/seedream/v4.5/text-to-image",
+   "provider": "fal",
+   "label": "Seedream 4.5（fal，ByteDance）",
+   "resolutions": [
+    "1K",
+    "2K"
+   ],
+   "supports_references": false,
+   "live_price": true
+  },
+  {
+   "id": "fal-ai/recraft-v3",
+   "provider": "fal",
+   "label": "Recraft V3（fal，插畫與設計風）",
+   "resolutions": [
+    "1K"
+   ],
+   "supports_references": false,
+   "live_price": true
+  },
+  {
+   "id": "fal-ai/ideogram/v3",
+   "provider": "fal",
+   "label": "Ideogram V3（fal）",
+   "resolutions": [
+    "1K"
+   ],
+   "supports_references": false,
+   "live_price": true
+  }
+ ],
+ "image_providers": {
+  "_說明": "圖片服務。api_key_env = 金鑰在這台電腦上保存的名稱。要新增 fal.ai 上的其他模型，在 image 清單加一筆 provider 為 fal、id 為 fal 的模型代號即可。",
+  "gemini": {
+   "module": "gemini",
+   "api_key_env": "GEMINI_API_KEY",
+   "implemented": true,
+   "label": "Google Gemini",
+   "key_url": "https://aistudio.google.com/apikey",
+   "pricing_url": "https://ai.google.dev/gemini-api/docs/pricing"
+  },
+  "openai": {
+   "module": "openai_official",
+   "api_key_env": "OPENAI_API_KEY",
+   "implemented": true,
+   "label": "OpenAI",
+   "key_url": "https://platform.openai.com/api-keys",
+   "pricing_url": "https://openai.com/api/pricing/"
+  },
+  "fal": {
+   "module": "fal",
+   "api_key_env": "FAL_KEY",
+   "implemented": true,
+   "label": "fal.ai",
+   "key_url": "https://fal.ai/dashboard/keys",
+   "pricing_url": "https://fal.ai/pricing"
+  }
+ },
+ "compare_models": [
+  "gemini-3.1-flash-lite-image",
+  "gemini-nano-banana-2.1",
+  "gemini-3.1-flash-image"
+ ]
+}

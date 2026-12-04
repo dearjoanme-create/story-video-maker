@@ -1,0 +1,95 @@
+# -*- mode: python ; coding: utf-8 -*-
+# PyInstaller 打包設定（Windows 與 Mac 共用）。
+# Windows：產生 build\dist\StoryVideoMaker\StoryVideoMaker.exe（之後由 make_msix.ps1 包成 MSIX），由 build.bat 呼叫。
+# Mac：產生 build/dist/Story Video Maker.app（之後由 make_dmg.sh 包成 .dmg），由 GitHub Actions（.github/workflows/build-mac.yml）呼叫。
+import sys
+import fnmatch
+import os
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+HERE = Path(SPECPATH)
+ROOT = HERE.parent
+ENGINE = ROOT / "engine"
+
+# 發行版不包含的個人檔案（build\ship_exclude.txt）
+patterns = [l.strip() for l in (HERE / "ship_exclude.txt").read_text(encoding="utf-8").splitlines()
+            if l.strip() and not l.startswith("#")]
+
+
+def excluded(rel):
+    rel = rel.replace("\\", "/")
+    for p in patterns:
+        if p.endswith("/") and (rel + "/").startswith(p):
+            return True
+        if fnmatch.fnmatch(rel, p):
+            return True
+    return False
+
+
+datas = [(str(ROOT / "ui"), "ui"), (str(ROOT / "app.ico"), ".")]
+for f in (ROOT / "settings").rglob("*"):
+    if f.is_file():
+        rel = f.relative_to(ROOT).as_posix()
+        if not excluded(rel):
+            datas.append((str(f), str(Path(rel).parent)))
+
+binaries = []
+hiddenimports = collect_submodules("image_providers") + collect_submodules("keyring.backends")
+hiddenimports += [p.stem for p in ENGINE.glob("*.py")]
+MAC = sys.platform == "darwin"
+pkgs = ["faster_whisper", "ctranslate2", "opencc", "jieba", "pypinyin", "webview", "imageio_ffmpeg", "tokenizers",
+        "onnxruntime"]
+pkgs += ["clr_loader", "pythonnet"] if not MAC else []
+for pkg in pkgs:
+    try:
+        d, b, h = collect_all(pkg)
+        datas += d
+        binaries += b
+        hiddenimports += h
+    except Exception:
+        pass
+
+a = Analysis(
+    [str(ENGINE / "app.py")],
+    pathex=[str(ENGINE)],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    excludes=["tkinter", "matplotlib", "IPython", "pytest"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+icon = str(HERE / "mac" / "AppIcon.icns") if MAC else str(ROOT / "app.ico")
+exe = EXE(
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name="StoryVideoMaker",
+    icon=icon,
+    console=False,
+    upx=False,
+    argv_emulation=False,
+    target_arch=None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name="StoryVideoMaker", upx=False)
+if MAC:
+    import json
+    version = json.loads((HERE / "store_identity.json").read_text(encoding="utf-8"))["version"].rsplit(".", 1)[0]
+    app = BUNDLE(
+        coll,
+        name="Story Video Maker.app",
+        icon=icon,
+        bundle_identifier="com.storyvideomaker.app",
+        info_plist={
+            "CFBundleDisplayName": "Story Video Maker",
+            "CFBundleShortVersionString": version,
+            "CFBundleVersion": version,
+            "LSMinimumSystemVersion": "12.0",
+            "NSHighResolutionCapable": True,
+            "NSRequiresAquaSystemAppearance": False,
+            "LSApplicationCategoryType": "public.app-category.video",
+            # 程式畫面是從本機的 http://127.0.0.1 載入
+            "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True, "NSAllowsArbitraryLoadsInWebContent": True},
+        },
+    )

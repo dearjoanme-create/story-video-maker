@@ -1,0 +1,14 @@
+# 發行版不包含的檔案與資料夾（打包時排除）
+settings/channels/goodnightstory/
+projects/
+logs/
+models/
+.venv/
+settings/local_state.json
+settings/fonts_cache.json
+settings/channels/*/subtitle_preview.png
+portable.txt
+.git/
+build/dist/
+build/work/
+build/msix/

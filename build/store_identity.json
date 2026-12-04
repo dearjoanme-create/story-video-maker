@@ -1,0 +1,8 @@
+{
+  "_說明": "MSIX 套件身分。在 Partner Center 保留產品名稱後，到「產品管理 → 產品身分識別」把三個值複製過來取代下面的測試值。version 每次送審都要比上一次大（最後一碼固定 0）。",
+  "identity_name": "StoryVideoMaker.Test",
+  "publisher": "CN=StoryVideoMakerTest",
+  "publisher_display_name": "Story Video Maker",
+  "display_name": "Story Video Maker",
+  "version": "1.0.0.0"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "hand-drawn-anime",
+  "name_zh": "手繪動畫",
+  "name_en": "Hand-drawn anime",
+  "desc_zh": "日式手繪賽璐珞動畫風格：深褐有機手繪線條、區塊分明的賽璐珞平塗與硬邊陰影、水彩／不透明水彩背景與紙張紋理、低飽和暖金橘黃大地色調與柔和逆光，懷舊、寧靜、有敘事感。",
+  "thumb": "hand-drawn-anime.jpg",
+  "builtin": true,
+  "style_prompt": "Traditional Japanese hand-drawn cel animation style. Organic hand-inked outlines in dark brown or dark grey with subtle natural line-weight variation, clearly separating characters from the background. Characters use flat cel-shading with clean blocks of color and hard-edged shadows, minimal gradients, classic 2D animation layering. Backgrounds painted in soft watercolor and gouache washes with gentle color bleeding, fine paper texture and visible brush grain, creating depth contrast against the crisp foreground. Warm, low-saturation palette of muted gold, amber, orange and earth tones, soft backlight and airy atmospheric glow; nostalgic, peaceful, story-like mood.",
+  "negative_prompt": "3d render, photo, photorealistic, glossy cgi, neon, oversaturated colors, harsh contrast, heavy gradients, horror, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

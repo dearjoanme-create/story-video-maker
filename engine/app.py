@@ -1,0 +1,187 @@
+"""Story Video Maker 主程式：開啟圖形介面視窗。"""
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+
+from common import APP_NAME, LOGS_DIR, ROOT, init_user_data, write_error_log  # noqa: E402
+
+TITLE = APP_NAME
+WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
+
+def _webview2_installed():
+    """Windows：檢查有沒有 Microsoft Edge WebView2（程式畫面要用）。Win11 內建，大部分 Win10 也有。"""
+    if sys.platform != "win32":
+        return True
+    import winreg
+    guid = r"{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    keys = [(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_CURRENT_USER, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}")]
+    for root, path in keys:
+        try:
+            with winreg.OpenKey(root, path) as k:
+                v = str(winreg.QueryValueEx(k, "pv")[0])
+                if v and v != "0.0.0.0":
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _message(text, title=None, yes_no=False):
+    if sys.platform == "darwin":
+        import subprocess
+        t = text.replace("\\", "\\\\").replace('"', '\\"')
+        btn = 'buttons {"否", "是"} default button "是"' if yes_no else 'buttons {"好"} default button "好"'
+        r = subprocess.run(["osascript", "-e", f'display dialog "{t}" with title "{title or TITLE}" {btn} with icon caution'],
+                           capture_output=True, text=True)
+        return "是" in (r.stdout or "")
+    if sys.platform != "win32":
+        print(text)
+        return False
+    import ctypes
+    flags = 0x04 | 0x30 if yes_no else 0x30      # MB_YESNO / MB_ICONWARNING
+    return ctypes.windll.user32.MessageBoxW(None, text, title or TITLE, flags) == 6
+ICON = ROOT / "app.ico"
+
+
+def _win_icon(window):
+    """Windows：把視窗與工作列圖示換成 app.ico。"""
+    if sys.platform != "win32" or not ICON.exists():
+        return
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, TITLE)
+        if not hwnd:
+            return
+        flags = 0x00000010  # LR_LOADFROMFILE
+        big = user32.LoadImageW(None, str(ICON), 1, 256, 256, flags)
+        small = user32.LoadImageW(None, str(ICON), 1, 32, 32, flags)
+        user32.SendMessageW(hwnd, 0x0080, 1, big)     # WM_SETICON, ICON_BIG
+        user32.SendMessageW(hwnd, 0x0080, 0, small)   # WM_SETICON, ICON_SMALL
+    except Exception:
+        pass
+
+
+def _bind_drop(window):
+    """拖曳檔案到視窗：取得完整路徑後交給網頁（網頁會依放下的位置決定怎麼處理）。"""
+    try:
+        from webview.dom import DOMEventHandler
+    except Exception:
+        return
+
+    def on_drag(e):
+        pass
+
+    def on_drop(e):
+        try:
+            files = (e.get("dataTransfer") or {}).get("files") or []
+            paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+            if paths:
+                window.evaluate_js(f"window.onFilesDropped && window.onFilesDropped({json.dumps(paths)})")
+        except Exception:
+            write_error_log(traceback.format_exc())
+
+    doc = window.dom.document
+    doc.events.dragenter += DOMEventHandler(on_drag, True, True)
+    doc.events.dragstart += DOMEventHandler(on_drag, True, True)
+    doc.events.dragover += DOMEventHandler(on_drag, True, True, debounce=500)
+    doc.events.drop += DOMEventHandler(on_drop, True, True)
+
+
+def selftest():
+    """打包後的自我檢查（不開視窗）：主要元件都載入得了、FFmpeg 能執行、找得到中文字型。"""
+    import importlib
+    import subprocess
+    ok = True
+    for m in ["common", "gui_api", "transcribe", "audioprep", "scenes", "story", "describe", "imagegen", "compose",
+              "subburn", "youtube", "music", "review", "whisper_util", "content_types", "faster_whisper", "ctranslate2",
+              "av", "cv2", "numpy", "PIL", "opencc", "jieba", "pypinyin", "keyring", "httpx", "google.genai", "webview"]:
+        try:
+            importlib.import_module(m)
+            print("ok  ", m)
+        except Exception as e:
+            ok = False
+            print("FAIL", m, repr(e))
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        r = subprocess.run([exe, "-version"], capture_output=True, text=True)
+        print("ok   ffmpeg", r.stdout.splitlines()[0] if r.stdout else r.returncode)
+    except Exception as e:
+        ok = False
+        print("FAIL ffmpeg", repr(e))
+    try:
+        import subburn
+        print("ok   font", subburn.resolve_font(subburn.sub_cfg({})))
+    except Exception as e:
+        print("WARN font", e)
+    try:
+        import keyring
+        print("ok   keyring", type(keyring.get_keyring()).__name__)
+    except Exception as e:
+        print("WARN keyring", e)
+    print("SELFTEST", "OK" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+def main():
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    init_user_data()
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        import webview
+    except ImportError:
+        _message("缺少介面元件，請重新安裝程式。")
+        return
+    if not _webview2_installed():
+        if _message("這台電腦缺少 Microsoft Edge WebView2，程式畫面需要它才能顯示。\n\n"
+                    "按「是」打開微軟的下載頁面，安裝完再重新開啟程式。", yes_no=True):
+            import webbrowser
+            webbrowser.open(WEBVIEW2_URL)
+        return
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("StoryVideoMaker.App")
+        except Exception:
+            pass
+    import common
+    import gui_api
+    import review
+
+    common.cleanup_obsolete_styles()
+    base = gui_api.start_server()
+    api = gui_api.Api()
+    window = webview.create_window(
+        TITLE, f"{base}/ui/index.html", js_api=api,
+        width=1400, height=880, min_size=(1000, 660), background_color="#0F1222")
+    api._window = window
+    window.events.shown += lambda: _win_icon(window)
+    window.events.loaded += lambda: (_bind_drop(window), _win_icon(window))
+
+    def open_page(url):
+        # 樣張、圖片總覽等審核頁：在程式裡開一個新視窗
+        webview.create_window("審核 - Story Video Maker", url, width=1280, height=860,
+                              background_color="#FAF7F0")
+    review.OPEN_PAGE = open_page
+    kw = {"gui": "edgechromium"} if sys.platform == "win32" else {}
+    webview.start(debug="--debug" in sys.argv, **kw)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        write_error_log(traceback.format_exc())
+        _message("程式發生錯誤，無法開啟。\n錯誤紀錄已寫入：\n" + str(LOGS_DIR / "error.log"))
+        raise

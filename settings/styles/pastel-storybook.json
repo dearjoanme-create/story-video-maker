@@ -1,0 +1,10 @@
+{
+  "id": "pastel-storybook",
+  "name_zh": "柔和粉彩童書",
+  "name_en": "Pastel storybook",
+  "desc_zh": "柔和粉彩繪本風：細緻的棕色手繪線條、平塗上色搭配明確的色塊陰影；背景是水彩渲染加彩色鉛筆質感，保留紙紋與筆觸顆粒；低飽和的暖金、柔粉與大地色，柔和逆光與空氣暈染，懷舊、寧靜、溫柔。",
+  "thumb": "pastel-storybook.jpg",
+  "builtin": true,
+  "style_prompt": "Soft pastel storybook illustration. Fine, delicate brown hand-drawn outlines with an organic feel and subtle line-weight variation around every element. Characters use flat color fills with clear, hard-edged shadow shapes, a gentle 2D picture-book look rather than smooth digital gradients. Backgrounds combine soft watercolor washes with colored-pencil texture, gentle color transitions, visible paper grain and pencil strokes, contrasting with the crisp foreground. Light, airy, low-saturation palette of soft pink, peach, pale gold, sage green and warm earth tones, soft backlight and hazy atmospheric glow; nostalgic, tender and calm mood.",
+  "negative_prompt": "frame, border, picture frame, 3d render, photo, glossy cgi, neon, saturated colors, dark heavy shadows, harsh contrast, horror, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

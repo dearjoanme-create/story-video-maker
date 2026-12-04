@@ -1,0 +1,10 @@
+{
+  "id": "minimal-line",
+  "name_zh": "極簡線條",
+  "name_en": "Minimal line art",
+  "desc_zh": "極簡黑白線稿：純黑線條配乾淨白底、大面積留白；流暢精準的單一輪廓線，前景較清晰、遠景較纖細以營造景深；不用排線或網點陰影，只以少量短線點出質感，像精緻的日式線稿或著色繪本。",
+  "thumb": "minimal-line.jpg",
+  "builtin": true,
+  "style_prompt": "Minimalist black-and-white line art. Pure monochrome: clean black ink lines on a plain white background, no color fills, no gradients, no shaded areas, generous negative space. Smooth, continuous, precise contour lines drawn in single confident strokes, no sketchy or repeated outlines. Subtle line-weight hierarchy: foreground subjects outlined with clearer, firmer lines, while distant elements and fine textures use thinner, lighter strokes to create depth without color. Minimal detailing with no cross-hatching or screentone shading, only a few short accent strokes to suggest texture and form; refined modern Japanese line illustration, like an elegant coloring-book page.",
+  "negative_prompt": "color, colored fills, gradients, gray shading, cross-hatching, screentone, heavy black areas, sketchy lines, messy strokes, 3d render, photo, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

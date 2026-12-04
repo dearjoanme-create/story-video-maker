@@ -1,0 +1,47 @@
+name: Build Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14          # Apple Silicon（M 系列）
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r engine/requirements.txt "pyinstaller>=6.10" pyinstaller-hooks-contrib
+
+      - name: Self test (source)
+        env:
+          SVM_DATA_DIR: ${{ runner.temp }}/svmdata
+          SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects
+        run: python engine/app.py --selftest
+
+      - name: Build .app
+        working-directory: build
+        run: python -m PyInstaller StoryVideoMaker.spec --noconfirm --clean --distpath dist --workpath work
+
+      - name: Self test (app)
+        env:
+          SVM_DATA_DIR: ${{ runner.temp }}/svmdata2
+          SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects2
+        run: '"build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --selftest'
+
+      - name: Make .dmg
+        run: bash build/make_dmg.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StoryVideoMaker-mac-arm64
+          path: build/dist/*.dmg
+          retention-days: 30

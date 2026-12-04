@@ -1,0 +1,10 @@
+{
+  "id": "watercolor",
+  "name_zh": "水彩繪本",
+  "name_en": "Watercolor",
+  "desc_zh": "透明水彩繪本風：細而淡的手繪墨線搭配水彩濕染、暈開與留白；邊緣有自然的水漬與色彩滲透，紙張紋理明顯；清透明亮的天藍、青綠、淡紫與暖黃，空氣感強、安靜溫柔。",
+  "thumb": "watercolor.jpg",
+  "builtin": true,
+  "style_prompt": "Transparent watercolor picture-book illustration. Thin, delicate hand-inked outlines in soft brown-grey, with forms built up by wet-on-wet washes, soft blooms and glazed layers of transparent color. Natural watercolor effects: gentle color bleeding, soft pigment granulation, irregular water edges and backruns, and areas of untouched white paper used as highlights. Clearly visible cold-press paper texture. Clear, luminous palette of soft blues, teal, lavender, pale green and warm yellow light, airy and calm; tender, quiet, dreamy mood.",
+  "negative_prompt": "deckled paper edges, torn paper border, vignette, thick black outlines, flat cel shading, hard-edged shadows, digital gradients, 3d render, photo, neon, oversaturated colors, harsh contrast, frame, border, horror, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

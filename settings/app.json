@@ -1,0 +1,33 @@
+{
+  "_說明": "全工具共用設定。修改後存檔即可，不需要改程式碼。",
+  "active_channel": "default",
+  "whisper": {
+    "_說明": "model 可選 small（快、較不準）或 medium（預設，較準）。compute_type 請保持 int8。initial_prompt 留空時，會依每支影片的內容類型自動決定。",
+    "model": "medium",
+    "compute_type": "int8",
+    "language": "zh",
+    "beam_size": 5,
+    "vad_filter": true,
+    "initial_prompt": "",
+    "word_timestamps": true
+  },
+  "chinese_convert": {
+    "_說明": "s2twp = 簡體轉台灣正體並轉換台灣慣用詞（例如 软件→軟體）。",
+    "mode": "s2twp"
+  },
+  "llm": {
+    "_說明": "撰寫畫面描述用的 Google 官方 Gemini 文字模型。型號請以官方文件為準，可自行修改。",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash",
+    "scenes_per_request": 15,
+    "max_retries": 3,
+    "_價格說明": "價格從 settings\\models.json 讀取；官方未列價格時只記錄用量。"
+  },
+  "api_key_env_name": "GEMINI_API_KEY",
+  "subtitle": {
+    "_說明": "字幕切句。max_chars=每句建議字數上限；hard_max_chars=絕對上限；remove_punct=這些標點改成空白（問號、驚嘆號保留，若也要去掉就加進來）。",
+    "max_chars": 15,
+    "hard_max_chars": 18,
+    "remove_punct": "，。、；：,.;:…"
+  }
+}

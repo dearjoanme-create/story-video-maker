@@ -1,0 +1,10 @@
+{
+  "id": "night-sky",
+  "name_zh": "夜空星光",
+  "name_en": "Night sky",
+  "desc_zh": "夢幻夜晚插畫：深藍到紫羅蘭的夜空布滿柔和星光，月光與燈籠、螢火蟲等暖色小光源帶出柔光暈；畫面雖是夜晚但主體清楚可見，冷暖對比溫和，適合助眠的安靜氛圍。",
+  "thumb": "night-sky.jpg",
+  "builtin": true,
+  "style_prompt": "Dreamy night-time storybook illustration. Deep navy-to-violet sky filled with soft glowing stars and a gentle moon; silvery-blue moonlight washes over the scene. Small warm light sources such as lanterns, windows or fireflies add soft golden glows with gentle bloom. Clean hand-drawn outlines with soft painterly coloring, smooth glows and light texture. Although it is night, the main subject stays clearly visible and readable, lit by moonlight with a calm cool-warm contrast. Peaceful, sleepy, magical atmosphere suitable for bedtime stories.",
+  "negative_prompt": "pitch black, underexposed, gloomy, scary, horror, harsh contrast, neon colors, daylight, 3d render, photo, frame, border, text, letters, watermark, logo, signature, blurry, low quality, distorted anatomy"
+}

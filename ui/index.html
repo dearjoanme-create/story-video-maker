@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Story Video Maker</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><div class="boot">Story Video Maker 啟動中…</div></div>
+
+<div id="drawer" class="drawer hidden" aria-live="polite">
+  <div class="drawer-head">
+    <span id="job-spin" class="spin" aria-hidden="true"></span>
+    <strong id="job-label">工作</strong>
+    <span id="job-time" class="muted"></span>
+    <span class="grow"></span>
+    <button type="button" id="job-cancel" class="btn ghost sm">取消</button>
+    <button type="button" id="job-toggle" class="btn ghost sm" aria-label="收合工作紀錄">收合</button>
+    <button type="button" id="job-close" class="btn ghost sm icon-only" aria-label="關閉工作紀錄">✕</button>
+  </div>
+  <pre id="job-log" class="log"></pre>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card" id="modal-card"></div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
