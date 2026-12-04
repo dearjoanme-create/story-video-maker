@@ -232,8 +232,17 @@ def main():
         TITLE, f"{base}/ui/index.html", js_api=api,
         width=1400, height=880, min_size=(1000, 660), background_color="#0F1222")
     api._window = window
-    window.events.shown += lambda: _win_icon(window)
-    window.events.loaded += lambda: (_bind_drop(window), _win_icon(window), print("UI loaded", flush=True))
+    def on_loaded():
+        print("UI loaded", flush=True)
+        for fn in (_bind_drop, _win_icon):
+            try:
+                fn(window)
+            except Exception:
+                write_error_log(traceback.format_exc())
+
+    window.events.shown += lambda: (print("window shown", flush=True), _win_icon(window))
+    window.events.loaded += on_loaded
+    print("server", base, flush=True)
 
     def open_page(url):
         # 樣張、圖片總覽等審核頁：在程式裡開一個新視窗

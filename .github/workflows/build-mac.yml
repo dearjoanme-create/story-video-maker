@@ -52,10 +52,11 @@ jobs:
         run: |
           "build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" > launch.log 2>&1 &
           PID=$!
-          sleep 25
+          sleep 40
           screencapture -x launch.png || true
           if kill -0 $PID 2>/dev/null; then echo "App is running"; kill $PID; else echo "App exited"; cat launch.log; cat "$SVM_DATA_DIR/logs/error.log" 2>/dev/null; exit 1; fi
           cat launch.log | tail -20
+          echo "--- error.log ---"; cat "$SVM_DATA_DIR/logs/error.log" 2>/dev/null || true
           grep -q "UI loaded" launch.log || { echo "Window did not finish loading the UI"; exit 1; }
 
       - name: Make .dmg
