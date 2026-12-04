@@ -233,7 +233,7 @@ def main():
         width=1400, height=880, min_size=(1000, 660), background_color="#0F1222")
     api._window = window
     window.events.shown += lambda: _win_icon(window)
-    window.events.loaded += lambda: (_bind_drop(window), _win_icon(window))
+    window.events.loaded += lambda: (_bind_drop(window), _win_icon(window), print("UI loaded", flush=True))
 
     def open_page(url):
         # 樣張、圖片總覽等審核頁：在程式裡開一個新視窗
