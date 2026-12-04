@@ -51,13 +51,26 @@ for pkg in pkgs:
     except Exception:
         pass
 
+excludes = ["tkinter", "matplotlib", "IPython", "pytest"]
+if MAC:
+    # OpenCV 的 Python 包裝在 Mac 的 .app 裡會「recursion is detected」載入失敗：
+    # 改成直接放入原生模組（cv2.abi3.so），import cv2 會直接載入它。
+    import glob
+    import importlib.util
+    _cv2_dir = os.path.dirname(importlib.util.find_spec("cv2").origin)
+    _so = sorted(glob.glob(os.path.join(_cv2_dir, "**", "cv2*.so"), recursive=True))
+    if _so:
+        binaries.append((_so[0], "."))
+        excludes.append("cv2")
+        hiddenimports.append("numpy")
+
 a = Analysis(
     [str(ENGINE / "app.py")],
     pathex=[str(ENGINE)],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "matplotlib", "IPython", "pytest"],
+    excludes=excludes,
     noarchive=False,
 )
 pyz = PYZ(a.pure)
