@@ -129,8 +129,65 @@ def selftest():
         print("ok   keyring", type(keyring.get_keyring()).__name__)
     except Exception as e:
         print("WARN keyring", e)
+    if "--deep" in sys.argv:
+        ok = _deep_test() and ok
     print("SELFTEST", "OK" if ok else "FAILED")
     return 0 if ok else 1
+
+
+def _deep_test():
+    """實際跑一小段：OpenCV 運鏡、FFmpeg 編碼、中文字型繪字、語音辨識（tiny 模型）。"""
+    import subprocess
+    import tempfile
+    import wave
+    from pathlib import Path
+    ok = True
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        import cv2
+        import imageio_ffmpeg
+        import numpy as np
+        img = np.zeros((720, 1280, 3), np.uint8)
+        img[:, :, 1] = 120
+        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "1280x720", "-r", "30",
+               "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(tmp / "t.mp4")]
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        for i in range(60):
+            m = cv2.getRotationMatrix2D((640, 360), 0, 1 + i * 0.002)
+            proc.stdin.write(cv2.warpAffine(img, m, (1280, 720)).tobytes())
+        proc.stdin.close()
+        proc.wait()
+        size = (tmp / "t.mp4").stat().st_size
+        print("ok   video", size, "bytes")
+        ok = ok and size > 1000
+    except Exception as e:
+        ok = False
+        print("FAIL video", repr(e))
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        import subburn
+        f = ImageFont.truetype(str(subburn.resolve_font(subburn.sub_cfg({}))), 48)
+        im = Image.new("RGB", (400, 100))
+        ImageDraw.Draw(im).text((10, 10), "測試中文字幕", font=f, fill="white")
+        print("ok   draw", im.getbbox())
+    except Exception as e:
+        print("WARN draw", repr(e))
+    try:
+        import numpy as np
+        sr = 16000
+        t = np.arange(sr * 3) / sr
+        x = (0.1 * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+        with wave.open(str(tmp / "t.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes())
+        import whisper_util
+        model = whisper_util.load_model({"model": "tiny", "compute_type": "int8"})
+        segs, info = model.transcribe(str(tmp / "t.wav"), language="zh")
+        list(segs)
+        print("ok   whisper", info.language, round(info.duration, 1))
+    except Exception as e:
+        ok = False
+        print("FAIL whisper", repr(e))
+    return ok
 
 
 def main():

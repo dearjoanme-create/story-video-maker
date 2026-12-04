@@ -35,10 +35,29 @@ jobs:
         env:
           SVM_DATA_DIR: ${{ runner.temp }}/svmdata2
           SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects2
-        run: '"build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --selftest'
+        run: '"build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --selftest --deep'
+
+      - name: Launch test (window opens and stays up)
+        env:
+          SVM_DATA_DIR: ${{ runner.temp }}/svmdata3
+          SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects3
+        run: |
+          "build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" > launch.log 2>&1 &
+          PID=$!
+          sleep 25
+          screencapture -x launch.png || true
+          if kill -0 $PID 2>/dev/null; then echo "App is running"; kill $PID; else echo "App exited"; cat launch.log; cat "$SVM_DATA_DIR/logs/error.log" 2>/dev/null; exit 1; fi
+          cat launch.log | tail -20
 
       - name: Make .dmg
         run: bash build/make_dmg.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-screenshot
+          path: launch.png
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
