@@ -58,6 +58,7 @@ jobs:
           cat launch.log | tail -20
           echo "--- error.log ---"; cat "$SVM_DATA_DIR/logs/error.log" 2>/dev/null || true
           grep -q "UI loaded" launch.log || { echo "Window did not finish loading the UI"; exit 1; }
+          grep -q "API connected" launch.log || { echo "The page could not talk to the program"; exit 1; }
 
       - name: Make .dmg
         run: bash build/make_dmg.sh

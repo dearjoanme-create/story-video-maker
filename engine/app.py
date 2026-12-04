@@ -228,6 +228,14 @@ def main():
     common.cleanup_obsolete_styles()
     base = gui_api.start_server()
     api = gui_api.Api()
+    _state = api.state
+
+    def _state_logged(*a, **k):
+        if not getattr(api, "_state_seen", False):
+            api._state_seen = True
+            print("API connected", flush=True)
+        return _state(*a, **k)
+    api.state = _state_logged
     window = webview.create_window(
         TITLE, f"{base}/ui/index.html", js_api=api,
         width=1400, height=880, min_size=(1000, 660), background_color="#0F1222")
