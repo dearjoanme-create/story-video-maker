@@ -242,6 +242,9 @@ def main():
     review.OPEN_PAGE = open_page
     kw = {"gui": "edgechromium"} if sys.platform == "win32" else {}
     webview.start(debug="--debug" in sys.argv, **kw)
+    # 視窗關掉後直接結束（不讓背景工作的執行緒把程式留在背景）
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":
