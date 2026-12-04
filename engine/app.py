@@ -137,6 +137,9 @@ def selftest():
 
 def _deep_test():
     """實際跑一小段：OpenCV 運鏡、FFmpeg 編碼、中文字型繪字、語音辨識（tiny 模型）。"""
+    import functools
+    global print
+    print = functools.partial(print, flush=True)
     import subprocess
     import tempfile
     import wave
@@ -180,8 +183,12 @@ def _deep_test():
         with wave.open(str(tmp / "t.wav"), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes())
         import whisper_util
+        print("..   whisper: downloading tiny model")
+        whisper_util.ensure_model("tiny")
+        print("..   whisper: loading")
         model = whisper_util.load_model({"model": "tiny", "compute_type": "int8"})
-        segs, info = model.transcribe(str(tmp / "t.wav"), language="zh")
+        print("..   whisper: transcribing")
+        segs, info = model.transcribe(str(tmp / "t.wav"), language="zh", vad_filter=False)
         list(segs)
         print("ok   whisper", info.language, round(info.duration, 1))
     except Exception as e:

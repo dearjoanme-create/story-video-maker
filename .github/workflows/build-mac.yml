@@ -22,22 +22,27 @@ jobs:
           python -m pip install -r engine/requirements.txt "pyinstaller>=6.10" pyinstaller-hooks-contrib
 
       - name: Self test (source)
+        timeout-minutes: 8
         env:
+          PYTHONUNBUFFERED: "1"
           SVM_DATA_DIR: ${{ runner.temp }}/svmdata
           SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects
-        run: python engine/app.py --selftest
+        run: python engine/app.py --selftest --deep
 
       - name: Build .app
         working-directory: build
         run: python -m PyInstaller StoryVideoMaker.spec --noconfirm --clean --distpath dist --workpath work
 
       - name: Self test (app)
+        timeout-minutes: 8
         env:
+          PYTHONUNBUFFERED: "1"
           SVM_DATA_DIR: ${{ runner.temp }}/svmdata2
           SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects2
         run: '"build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --selftest --deep'
 
       - name: Launch test (window opens and stays up)
+        timeout-minutes: 3
         env:
           SVM_DATA_DIR: ${{ runner.temp }}/svmdata3
           SVM_PROJECTS_DIR: ${{ runner.temp }}/svmprojects3
