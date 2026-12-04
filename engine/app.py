@@ -199,7 +199,9 @@ def _deep_test():
 
 def main():
     if "--selftest" in sys.argv:
-        sys.exit(selftest())
+        code = selftest()
+        sys.stdout.flush()
+        os._exit(code)          # 背景執行緒（下載、辨識）不會擋住結束
     init_user_data()
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     try:
