@@ -198,6 +198,12 @@ def _deep_test():
 
 
 def main():
+    if "--e2e" in sys.argv:
+        init_user_data()
+        import e2e_test
+        code = e2e_test.run()
+        sys.stdout.flush()
+        os._exit(code)
     if "--selftest" in sys.argv:
         code = selftest()
         sys.stdout.flush()
@@ -242,6 +248,10 @@ def main():
     api._window = window
     def on_loaded():
         print("UI loaded", flush=True)
+        if os.environ.get("SVM_TOUR") and not getattr(on_loaded, "_toured", False):
+            on_loaded._toured = True
+            import e2e_test
+            e2e_test.tour(window)
         for fn in (_bind_drop, _win_icon):
             try:
                 fn(window)

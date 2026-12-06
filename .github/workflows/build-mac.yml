@@ -2,6 +2,11 @@ name: Build Mac app
 
 on:
   workflow_dispatch:
+    inputs:
+      e2e:
+        description: "完整流程測試＋介面截圖（會用 GEMINI_API_KEY 生圖，約幾元台幣）"
+        type: boolean
+        default: true
   push:
     branches: [main]
 
@@ -59,6 +64,40 @@ jobs:
           echo "--- error.log ---"; cat "$SVM_DATA_DIR/logs/error.log" 2>/dev/null || true
           grep -q "UI loaded" launch.log || { echo "Window did not finish loading the UI"; exit 1; }
           grep -q "API connected" launch.log || { echo "The page could not talk to the program"; exit 1; }
+
+      - name: E2E full pipeline (real Gemini)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e }}
+        timeout-minutes: 40
+        env:
+          PYTHONUNBUFFERED: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SVM_DATA_DIR: ${{ runner.temp }}/e2edata
+          SVM_PROJECTS_DIR: ${{ runner.temp }}/e2eprojects
+          SVM_E2E_OUT: ${{ github.workspace }}/e2e_out
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "缺少 GEMINI_API_KEY secret"; exit 1; fi
+          "build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --e2e
+
+      - name: UI screenshots
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.e2e }}
+        timeout-minutes: 5
+        env:
+          SVM_DATA_DIR: ${{ runner.temp }}/e2edata
+          SVM_PROJECTS_DIR: ${{ runner.temp }}/e2eprojects
+          SVM_E2E_OUT: ${{ github.workspace }}/e2e_out
+          SVM_TOUR: "1"
+        run: |
+          "build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" || true
+          ls e2e_out/shots || true
+
+      - name: Publish test results to the "mac-test-latest" release
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.e2e }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd e2e_out && zip -qr ../e2e_results.zip . -x "projects/*" && cd ..
+          gh release delete mac-test-latest --yes --cleanup-tag || true
+          gh release create mac-test-latest e2e_results.zip --title "Mac 測試結果（最新）" --notes "完整流程測試與介面截圖：${{ github.sha }}" --prerelease
 
       - name: Make .dmg
         run: bash build/make_dmg.sh
