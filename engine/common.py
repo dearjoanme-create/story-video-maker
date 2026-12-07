@@ -85,6 +85,24 @@ def ascii_path(p):
     return p
 
 
+class LocalHTTPServer(__import__("http.server").server.ThreadingHTTPServer):
+    """只給本機用的小伺服器。原本啟動時會查電腦名稱（getfqdn），新版 macOS 會因此跳出
+    「允許尋找區域網路上的裝置？」，這裡跳過那一步。"""
+    daemon_threads = True
+
+    def server_bind(self):
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = "localhost"
+        self.server_port = port
+
+
+def keystore_name():
+    """金鑰存放的地方在這台電腦叫什麼（給畫面顯示用）。"""
+    return {"win32": "Windows 憑證管理員", "darwin": "鑰匙圈"}.get(sys.platform, "系統的金鑰管理")
+
+
 def init_user_data():
     """第一次執行：把內建的預設設定複製到使用者的設定資料夾（已經有的不會覆蓋）。"""
     for d in (SETTINGS_DIR, LOGS_DIR, PROJECTS_DIR, STYLES_DIR):

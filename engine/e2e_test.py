@@ -55,7 +55,11 @@ def _wait(job_id, log):
             log.write(ln + "\n")
         seen = len(lines)
         if prompt:
-            gui_api.RUNNER.answer(prompt["id"], "y")
+            ctx = " ".join(prompt.get("context") or []) + prompt.get("text", "")
+            over = "超過預算" in ctx
+            if over:
+                log.write("（超過預算上限 → 回答「否」，不繼續花錢）\n")
+            gui_api.RUNNER.answer(prompt["id"], "n" if over else "y")
         if j.done:
             log.flush()
             return j.error

@@ -105,7 +105,7 @@ def start_server():
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
     mimetypes.add_type("image/webp", ".webp")
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    srv = common.LocalHTTPServer(("127.0.0.1", 0), _Handler)
     _PORT = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{_PORT}"
@@ -454,7 +454,7 @@ class Api:
         return {
             "version": VERSION, "content": self._content_state(ch),
             "paths": {"projects": str(PROJECTS_DIR), "data": str(common.DATA_DIR), "portable": common.PORTABLE},
-            "cjk_font": _has_cjk_font(),
+            "cjk_font": _has_cjk_font(), "keystore": common.keystore_name(),
             "key_set": bool(key), "key_mask": mask(key) if key else "",
             "styles": styles,
             "style": {"name": style_name, "preset": ch.get("style", {}).get("preset", ""),

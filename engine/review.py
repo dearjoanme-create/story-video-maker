@@ -145,7 +145,8 @@ def serve(project, page_html, handlers=None):
             self.wfile.write(b"ok")
             done.set()
 
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    from common import LocalHTTPServer
+    srv = LocalHTTPServer(("127.0.0.1", 0), H)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()

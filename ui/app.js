@@ -1477,7 +1477,7 @@ function settingsDialog() {
         ${p.key_set ? `<button type="button" class="btn danger sm" data-k-del="${esc(p.id)}">刪除</button>` : ''}</div></div>`).join('');
   openModal(`<h3>設定</h3>
     <div class="field"><span class="lab">API 金鑰</span>${rows}
-      <span class="help">金鑰會加密保存在這台電腦的 Windows 憑證管理員，只會直接送到各家服務。建議為這個工具建專用金鑰，並設定每日用量上限。</span></div>
+      <span class="help">金鑰會加密保存在這台電腦的${esc(st.keystore || '系統金鑰管理')}，只會直接送到各家服務。建議為這個工具建專用金鑰，並設定每日用量上限。</span></div>
     <div class="field"><label for="lm2">文字模型（寫畫面描述、內容設定、首圖標語）</label><select id="lm2">${st.models.llm.map(x =>
       `<option value="${esc(x.id)}" ${x.id === st.llm ? 'selected' : ''}>${esc(x.label || x.id)}</option>`).join('')}</select></div>
     <div class="row" style="gap:14px;align-items:flex-end">
