@@ -38,6 +38,8 @@ for f in (ROOT / "settings").rglob("*"):
 binaries = []
 hiddenimports = collect_submodules("image_providers") + collect_submodules("keyring.backends")
 hiddenimports += [p.stem for p in ENGINE.glob("*.py")]
+hiddenimports += [f"image_providers.{p.stem}" for p in (ENGINE / "image_providers").glob("*.py")]
+hiddenimports += ["image_providers"]
 MAC = sys.platform == "darwin"
 pkgs = ["faster_whisper", "ctranslate2", "opencc", "jieba", "pypinyin", "webview", "imageio_ffmpeg", "tokenizers",
         "onnxruntime"]

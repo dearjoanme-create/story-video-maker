@@ -104,7 +104,8 @@ def selftest():
     ok = True
     for m in ["common", "gui_api", "transcribe", "audioprep", "scenes", "story", "describe", "imagegen", "compose",
               "subburn", "youtube", "music", "review", "whisper_util", "content_types", "faster_whisper", "ctranslate2",
-              "av", "cv2", "numpy", "PIL", "opencc", "jieba", "pypinyin", "keyring", "httpx", "google.genai", "webview"]:
+              "av", "cv2", "numpy", "PIL", "opencc", "jieba", "pypinyin", "keyring", "httpx", "google.genai", "webview",
+              "image_providers.gemini", "image_providers.openai_official", "image_providers.fal"]:
         try:
             importlib.import_module(m)
             print("ok  ", m)
