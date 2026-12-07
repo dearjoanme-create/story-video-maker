@@ -86,6 +86,11 @@ def run():
     sp.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
 
     report = {"steps": [], "ok": True, "platform": sys.platform, "model": d["model"]}
+    if not common.get_api_key():
+        report["note"] = "沒有 GEMINI_API_KEY：只建立影片，不跑 AI 步驟（介面截圖照常）。"
+        (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(report["note"], flush=True)
+        return 0
     with open(out / "log.txt", "w", encoding="utf-8") as log:
         for step in STEPS:
             t0 = time.time()

@@ -75,7 +75,7 @@ jobs:
           SVM_PROJECTS_DIR: ${{ runner.temp }}/e2eprojects
           SVM_E2E_OUT: ${{ github.workspace }}/e2e_out
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then echo "缺少 GEMINI_API_KEY secret"; exit 1; fi
+          if [ -z "$GEMINI_API_KEY" ]; then echo "沒有 GEMINI_API_KEY secret：只做介面截圖"; fi
           "build/dist/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --e2e
 
       - name: UI screenshots
