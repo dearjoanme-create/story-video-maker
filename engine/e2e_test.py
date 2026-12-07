@@ -135,6 +135,10 @@ def run():
         shutil.copy2(p / "subtitles.srt", out / "subtitles.srt")
     man = common.load_json(p / "manifest.json", default={})
     report["image_jobs"] = len(man.get("image_jobs", []))
+    err_log = common.LOGS_DIR / "error.log"
+    if err_log.exists():
+        shutil.copy2(err_log, out / "error.log")
+        print(err_log.read_text(encoding="utf-8")[-4000:], flush=True)
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
     return 0 if report["ok"] else 1
