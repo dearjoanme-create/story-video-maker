@@ -288,8 +288,14 @@ def open_path(p):
     if sys.platform == "win32":
         os.startfile(str(p))
     elif sys.platform == "darwin":
-        import subprocess
-        subprocess.Popen(["open", str(p)])
+        try:   # 用系統 API 打開（沙盒版不能呼叫 open 指令）
+            from AppKit import NSWorkspace
+            from Foundation import NSURL
+            if not NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(p))):
+                NSWorkspace.sharedWorkspace().activateFileViewerSelectingURLs_([NSURL.fileURLWithPath_(str(p))])
+        except Exception:
+            import subprocess
+            subprocess.Popen(["open", str(p)])
     else:
         import subprocess
         try:
@@ -400,7 +406,10 @@ def _wrap(fn):
             out.setdefault("ok", True)
             return out
         except UserError as e:
-            return {"ok": False, "error": str(e)}
+            msg = str(e)
+            if msg.startswith("LICENSE:"):
+                return {"ok": False, "error": msg[8:], "license": True}
+            return {"ok": False, "error": msg}
         except Exception:
             write_error_log(traceback.format_exc())
             return {"ok": False, "error": "發生未預期的錯誤，詳細內容已記錄在 logs\\error.log。"}
@@ -455,6 +464,7 @@ class Api:
             "version": VERSION, "content": self._content_state(ch),
             "paths": {"projects": str(PROJECTS_DIR), "data": str(common.DATA_DIR), "portable": common.PORTABLE},
             "cjk_font": _has_cjk_font(), "keystore": common.keystore_name(),
+            "license": self._license_state(),
             "key_set": bool(key), "key_mask": mask(key) if key else "",
             "styles": styles,
             "style": {"name": style_name, "preset": ch.get("style", {}).get("preset", ""),
@@ -1094,17 +1104,89 @@ class Api:
         n_p, n_c = common.import_legacy(r[0] if isinstance(r, (list, tuple)) else r)
         return {"projects": n_p, "channels": n_c}
 
+    # ----- 試用與購買（Mac App Store 版） -----
+    def _license_state(self):
+        try:
+            import store
+            return store.status()
+        except Exception:
+            write_error_log(traceback.format_exc())
+            return {"enabled": False, "mode": "unlocked"}
+
+    @_wrap
+    def license_info(self):
+        import store
+        return {"status": store.status(force=True), "products": store.products()}
+
+    @_wrap
+    def license_buy(self, kind):
+        import store
+        if kind not in ("trial", "unlock"):
+            raise UserError("不明的項目。")
+        r = store.purchase(kind)
+        if r.get("result") == "error":
+            raise UserError("購買沒有完成：" + (r.get("message") or "請稍後再試。"))
+        return {"result": r.get("result"), "status": store.status()}
+
+    @_wrap
+    def license_restore(self):
+        import store
+        r = store.restore()
+        if r.get("result") == "error":
+            raise UserError("恢復購買沒有完成：" + (r.get("message") or "請稍後再試。"))
+        return {"status": store.status()}
+
+    @_wrap
+    def export_outputs(self, name):
+        """把成品（影片、首圖、字幕）複製到使用者選的資料夾。"""
+        if not self._window:
+            raise UserError("找不到程式視窗。")
+        import webview
+        p = _project(name)
+        files = []
+        if (p.dir / "final_video.mp4").exists():
+            files.append((p.dir / "final_video.mp4", f"{name}.mp4"))
+        yt = p.dir / "youtube"
+        if (yt / "首圖.jpg").exists():
+            files.append((yt / "首圖.jpg", "首圖.jpg"))
+        elif yt.exists():
+            files += [(f, f.name) for f in sorted(yt.glob("首圖*.jpg"))]
+        if (p.dir / "subtitles.srt").exists():
+            files.append((p.dir / "subtitles.srt", f"{name}.srt"))
+        if not files:
+            raise UserError("還沒有可以匯出的成品，請先合成影片或產生首圖。")
+        r = self._window.create_file_dialog(webview.FOLDER_DIALOG)
+        if not r:
+            return {"cancelled": True}
+        dst = Path(r[0] if isinstance(r, (list, tuple)) else r) / name
+        dst.mkdir(parents=True, exist_ok=True)
+        for src, fn in files:
+            shutil.copy2(src, dst / fn)
+        open_path(dst)
+        return {"count": len(files), "folder": str(dst)}
+
     @_wrap
     def open_url(self, url):
+        if not url.startswith("https://"):
+            return {}
+        if sys.platform == "darwin":
+            try:
+                from AppKit import NSWorkspace
+                from Foundation import NSURL
+                NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(url))
+                return {}
+            except Exception:
+                pass
         import webbrowser
-        if url.startswith("https://"):
-            webbrowser.open(url)
+        webbrowser.open(url)
         return {}
 
     # ----- 背景工作 -----
     @_wrap
     def run(self, step, name=None, args=None):
         args = args or {}
+        import store
+        store.require()
         p = _project(name) if name else None
         label, fn = self._step(step, p, args)
         if p:

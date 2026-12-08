@@ -53,6 +53,17 @@ def parse_srt_file(path):
 
 
 def audio_duration(path):
+    # 先在程式內讀（Mac 沙盒裡，使用者選的檔案只有主程式本身能讀）
+    try:
+        import av
+        with av.open(str(path)) as c:
+            if c.duration:
+                return c.duration / 1_000_000
+            st = c.streams.audio[0]
+            if st.duration and st.time_base:
+                return float(st.duration * st.time_base)
+    except Exception:
+        pass
     from compose import ffmpeg_exe
     r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")

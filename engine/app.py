@@ -37,6 +37,18 @@ def _webview2_installed():
 
 def _message(text, title=None, yes_no=False):
     if sys.platform == "darwin":
+        try:   # 沙盒版不能用 osascript，改用系統對話框
+            from AppKit import NSAlert, NSApplication, NSAlertFirstButtonReturn
+            NSApplication.sharedApplication()
+            al = NSAlert.alloc().init()
+            al.setMessageText_(title or TITLE)
+            al.setInformativeText_(text)
+            al.addButtonWithTitle_("是" if yes_no else "好")
+            if yes_no:
+                al.addButtonWithTitle_("否")
+            return al.runModal() == NSAlertFirstButtonReturn and yes_no
+        except Exception:
+            pass
         import subprocess
         t = text.replace("\\", "\\\\").replace('"', '\\"')
         btn = 'buttons {"否", "是"} default button "是"' if yes_no else 'buttons {"好"} default button "好"'
@@ -105,7 +117,7 @@ def selftest():
     for m in ["common", "gui_api", "transcribe", "audioprep", "scenes", "story", "describe", "imagegen", "compose",
               "subburn", "youtube", "music", "review", "whisper_util", "content_types", "faster_whisper", "ctranslate2",
               "av", "cv2", "numpy", "PIL", "opencc", "jieba", "pypinyin", "keyring", "httpx", "google.genai", "webview",
-              "image_providers.gemini", "image_providers.openai_official", "image_providers.fal"]:
+              "image_providers.gemini", "image_providers.openai_official", "image_providers.fal", "store"]:
         try:
             importlib.import_module(m)
             print("ok  ", m)
@@ -130,6 +142,17 @@ def selftest():
         print("ok   keyring", type(keyring.get_keyring()).__name__)
     except Exception as e:
         print("WARN keyring", e)
+    import common
+    print("info sandboxed", common.SANDBOXED, "mas", common.MAS_BUILD, "data", common.DATA_DIR)
+    if common.MAS_BUILD and sys.platform == "darwin":
+        try:
+            import store
+            if store._load() is None:
+                raise RuntimeError("libsvmstore.dylib not found")
+            print("ok   storekit")
+        except Exception as e:
+            ok = False
+            print("FAIL storekit", repr(e))
     if "--deep" in sys.argv:
         ok = _deep_test() and ok
     print("SELFTEST", "OK" if ok else "FAILED")

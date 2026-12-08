@@ -21,7 +21,10 @@ const actColor = n => n ? ACT_COLORS[(n - 1) % ACT_COLORS.length] : 'var(--line2
 
 async function call(method, ...args) {
   const r = await window.pywebview.api[method](...args);
-  if (r && r.ok === false) { toast(r.error, 'err'); throw new Error(r.error); }
+  if (r && r.ok === false) {
+    if (r.license) licenseDialog(r.error); else toast(r.error, 'err');
+    throw new Error(r.error);
+  }
   return r;
 }
 
@@ -164,6 +167,7 @@ function homeView() {
   return `<header class="topbar"><div class="brand">${logo()}<span>Story Video Maker</span></div><span class="grow"></span>${keyPill()}
     <button type="button" class="btn ghost sm" data-act="settings">${ICON.gear}設定</button></header>
     <main class="home">
+    ${licenseBar(st)}
     ${st.cjk_font === false ? `<div class="warnbar">這台電腦找不到可以顯示中文的字型，字幕和首圖的中文會顯示不出來。請到 Windows「設定 → 時間與語言 → 語言與地區」新增「中文（台灣）」，或把中文字型檔（.ttf／.otf）拖到「⑤ 影片」的字幕設定。</div>` : ''}
     <section class="hero" aria-label="建立新影片">
       <div class="drop" data-drop="new">
@@ -633,7 +637,7 @@ function pageVideo() {
   const p = S.proj, s = p.status, sc = p.scenes[S.sel];
   const ratio = S.st.video.aspect === '9:16' ? 'r916' : S.st.video.aspect === '1:1' ? 'r11' : '';
   const ready = s.scenes && s.images_have >= s.scenes;
-  const actions = `${p.video ? `<button type="button" class="btn" data-act="open-video">${ICON.play}播放完成的影片</button>` : ''}
+  const actions = `${p.video ? `<button type="button" class="btn" data-act="open-video">${ICON.play}播放完成的影片</button><button type="button" class="btn" data-act="export">${ICON.folder}匯出到…</button>` : ''}
     <button type="button" class="btn primary" data-run="compose" ${busy() || !s.scenes ? 'disabled' : ''}>${p.video ? '重新合成' : '合成影片'}</button>`;
   const dur = s.duration || (p.scenes.length ? Number(p.scenes[p.scenes.length - 1].end || 0) : 0);
   const prev = p.scenes.length ? `<div class="preview pv ${ratio}" id="pv">
@@ -863,7 +867,7 @@ function pagePublish() {
       ${t.img ? `<button type="button" class="im" style="background-image:url('${t.img}')" data-yt-thumb="${t.no}" aria-label="選擇首圖 ${t.no}"></button>` : `<div class="im"><span class="fail"><span>${esc(t.error || '生成失敗')}</span></span></div>`}
       <div class="row"><span class="badge ${t.chosen ? 'ok' : ''}">${t.chosen ? '已選擇' : '首圖 ' + t.no}</span><input type="text" class="inp grow" data-hook="${t.no}" value="${esc(t.hook)}" aria-label="首圖 ${t.no} 標語"></div></div>`).join('');
   return pageHead(6, '首圖', '點一張當作這支影片的首圖。選好的首圖存成影片資料夾 youtube 裡的「首圖.jpg」。',
-      `<button type="button" class="btn ghost sm" data-act="open-yt">${ICON.folder}打開資料夾</button>${gen}`) +
+      `<button type="button" class="btn ghost sm" data-act="open-yt">${ICON.folder}打開資料夾</button><button type="button" class="btn ghost sm" data-act="export">匯出到…</button>${gen}`) +
     `<div class="col">
       <section class="panel"><div class="row"><h3>選一張首圖</h3><span class="muted sm">標語想自己換行就打「/」；改完在下面預覽，按「套用到所有首圖」（不花錢）</span></div>
         <div class="yths">${thumbs}</div></section>
@@ -932,7 +936,9 @@ async function onClick(e) {
       case 'sub-precise': return precisePreview();
       case 'open-shared-music': return call('open', 'shared_music');
       case 'open-project-music': return call('open', 'project_music', S.proj.name);
+      case 'license': return licenseDialog();
       case 'open-video': return call('open', 'video', S.proj.name);
+      case 'export': return call('export_outputs', S.proj.name).then(r => { if (r && !r.cancelled) toast(`已匯出 ${r.count} 個檔案到「${r.folder}」`); }).catch(() => {});
       case 'open-yt': return call('open', 'youtube', S.proj.name);
       case 'open-images': return call('open', 'images', S.proj.name);
       case 'folder': return call('open', 'project_folder', S.proj.name);
@@ -1490,7 +1496,7 @@ function settingsDialog() {
       <div class="pathrow"><span class="muted sm">設定與紀錄</span><code>${esc(st.paths.data)}</code><button type="button" class="btn ghost sm" id="o-data">打開</button></div>
       <div class="row"><button type="button" class="btn sm" id="o-import">從舊版資料夾匯入影片與設定</button><button type="button" class="btn sm" id="o-logs">打開紀錄資料夾</button></div>
       <span class="help">解除安裝不會刪除影片資料夾。以前用資料夾版做的影片，可以用「從舊版資料夾匯入」搬過來（不會覆蓋已經有的）。</span></div>
-    <div class="about"><img src="icon.png" alt="" width="40" height="40"><div><strong>Story Video Maker</strong><br><span class="muted sm">版本 ${esc(st.version)}</span></div></div>
+    <div class="about"><img src="icon.png" alt="" width="40" height="40"><div><strong>Story Video Maker</strong><br><span class="muted sm">版本 ${esc(st.version)}${(st.license || {}).enabled ? '　·　' + licenseText(st.license) : ''}</span></div>${(st.license || {}).enabled ? '<button type="button" class="btn ghost sm" data-act="license">購買與恢復購買</button>' : ''}</div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="s-close">關閉</button></div>`, true);
   const card = $('#modal-card');
   card.onclick = async ev => {
@@ -1510,6 +1516,7 @@ function settingsDialog() {
   $('#o-proj').onclick = () => call('open', 'projects_root');
   $('#o-data').onclick = () => call('open', 'data');
   $('#o-logs').onclick = () => call('open', 'logs');
+  const lb = document.querySelector('#modal-card [data-act=license]'); if (lb) lb.onclick = () => licenseDialog();
   $('#o-import').onclick = async () => { let r; try { r = await call('import_legacy'); } catch (e) { return; }
     if (r.cancelled) return; await refreshProjects(); toast(`已匯入 ${r.projects} 支影片、${r.channels} 組設定`, 'ok'); render(); };
 }
@@ -1541,3 +1548,52 @@ async function restoreDialog() {
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').classList.contains('hidden') && !(S.job && S.job.prompt && !S.job.done)) closeModal(); });
+
+
+// ----- 試用與購買（只有 Mac App Store 版會出現） -----
+function licenseText(l) {
+  if (!l || !l.enabled) return '';
+  return { unlocked: '已永久解鎖', trial: `免費試用剩 ${l.days_left} 天`, expired: '試用已結束', new: '尚未開始試用' }[l.mode] || '';
+}
+
+function licenseBar(st) {
+  const l = st.license || {};
+  if (!l.enabled || l.mode === 'unlocked') return '';
+  const msg = { trial: `免費試用中，還剩 <strong>${l.days_left}</strong> 天。`, expired: '7 天免費試用已經結束，購買永久解鎖就能繼續製作影片。', new: '歡迎！開始 7 天免費試用，所有功能都能使用。' }[l.mode];
+  return `<div class="licbar"><span>${msg}</span><span class="grow"></span><button type="button" class="btn ${l.mode === 'trial' ? 'ghost' : 'primary'} sm" data-act="license">${l.mode === 'new' ? '開始免費試用' : '購買永久解鎖'}</button></div>`;
+}
+
+async function licenseDialog(reason) {
+  openModal(`<h3>Story Video Maker</h3><p class="muted" id="lic-body">正在連線 App Store…</p>`);
+  let info;
+  try { info = await call('license_info'); } catch (e) { closeModal(); return; }
+  const l = info.status || {}, pr = info.products || {};
+  const unlockPrice = (pr.unlock || {}).price || '';
+  const head = reason ? `<p>${esc(reason)}</p>` : '';
+  const now = { unlocked: '這台 Mac 已經永久解鎖，所有功能都能使用。', trial: `免費試用中，還剩 ${l.days_left} 天。`, expired: '7 天免費試用已經結束。', new: '還沒有開始試用。' }[l.mode] || '';
+  openModal(`<h3>試用與購買</h3>${head}
+    <p class="muted" style="margin:0">${now}</p>
+    <ul class="licfeat"><li>免費試用 7 天，期間所有功能都能使用，不會自動扣款。</li>
+      <li>試用結束後，一次購買「永久解鎖」就能一直使用，之後的更新也免費。</li>
+      <li>已經做好的影片、圖片和設定，不管有沒有購買都會保留。</li>
+      <li>產生圖片與描述的 AI 費用，是由你自己的 Google Gemini 帳號另外計算。</li></ul>
+    ${pr.error ? `<p class="help warnline">${esc(pr.error)}</p>` : ''}
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:8px">
+      <button type="button" class="btn ghost" id="lic-restore">恢復購買</button>
+      <button type="button" class="btn" id="lic-x">${l.mode === 'unlocked' ? '關閉' : '稍後再說'}</button>
+      ${l.mode === 'new' ? `<button type="button" class="btn" id="lic-trial">開始 7 天免費試用</button>` : ''}
+      ${l.mode !== 'unlocked' ? `<button type="button" class="btn primary" id="lic-buy">購買永久解鎖${unlockPrice ? '（' + esc(unlockPrice) + '）' : ''}</button>` : ''}
+    </div>`);
+  const busyBtns = on => document.querySelectorAll('#modal-card button').forEach(b => b.disabled = on);
+  const done = async (r, okMsg) => {
+    busyBtns(false);
+    if (!r) return;
+    if (r.result === 'cancelled') return;
+    if (r.result === 'pending') return toast('購買正在等待核准，核准後會自動解鎖。');
+    closeModal(); await refreshState(); render(); toast(okMsg);
+  };
+  $('#lic-x').onclick = closeModal;
+  $('#lic-restore').onclick = async () => { busyBtns(true); let r = null; try { r = await call('license_restore'); } catch (e) {} done(r && { result: 'ok' }, '已恢復購買紀錄。'); };
+  if ($('#lic-trial')) $('#lic-trial').onclick = async () => { busyBtns(true); let r = null; try { r = await call('license_buy', 'trial'); } catch (e) {} done(r, '已開始 7 天免費試用！'); };
+  if ($('#lic-buy')) $('#lic-buy').onclick = async () => { busyBtns(true); let r = null; try { r = await call('license_buy', 'unlock'); } catch (e) {} done(r, '感謝購買！已永久解鎖。'); };
+}

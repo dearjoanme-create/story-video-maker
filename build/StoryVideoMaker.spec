@@ -36,6 +36,13 @@ for f in (ROOT / "settings").rglob("*"):
             datas.append((str(f), str(Path(rel).parent)))
 
 binaries = []
+# Mac App Store 版（SVM_MAS=1）：打包標記＋內購小元件
+MAS = sys.platform == "darwin" and os.environ.get("SVM_MAS") == "1"
+if MAS:
+    marker = HERE / "mac" / "mas_build.txt"
+    marker.write_text("Mac App Store build\n", encoding="utf-8")
+    datas.append((str(marker), "."))
+    binaries.append((str(HERE / "mac" / "storekit" / "libsvmstore.dylib"), "."))
 hiddenimports = collect_submodules("image_providers") + collect_submodules("keyring.backends")
 hiddenimports += [p.stem for p in ENGINE.glob("*.py")]
 hiddenimports += [f"image_providers.{p.stem}" for p in (ENGINE / "image_providers").glob("*.py")]
@@ -95,16 +102,18 @@ if MAC:
         coll,
         name="Story Video Maker.app",
         icon=icon,
-        bundle_identifier="com.storyvideomaker.app",
+        bundle_identifier="com.alab.storyvideomaker",
         info_plist={
             "CFBundleDisplayName": "Story Video Maker",
             "CFBundleShortVersionString": version,
-            "CFBundleVersion": version,
-            "LSMinimumSystemVersion": "12.0",
+            "CFBundleVersion": os.environ.get("SVM_BUILD_NUMBER") or version,
+            "LSMinimumSystemVersion": "14.0",
+            "ITSAppUsesNonExemptEncryption": False,
+            "NSHumanReadableCopyright": "© 2026 Story Video Maker",
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,
             "LSApplicationCategoryType": "public.app-category.video",
             # 程式畫面是從本機的 http://127.0.0.1 載入
-            "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True, "NSAllowsArbitraryLoadsInWebContent": True},
+            "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
         },
     )

@@ -33,6 +33,11 @@ def _out():
 
 def _make_audio(dst):
     import imageio_ffmpeg
+    pre = os.environ.get("SVM_E2E_AUDIO")
+    if pre and Path(pre).exists():      # 沙盒測試：音檔事先做好
+        shutil.copy2(pre, dst)
+        print(f"測試音檔：{dst}（事先準備）", flush=True)
+        return
     aiff = dst.with_suffix(".aiff")
     voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
     voice = next((v for v in ("Meijia", "Mei-Jia", "Tingting", "Ting-Ting") if v in voices), None)

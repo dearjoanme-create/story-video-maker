@@ -50,6 +50,9 @@ def _documents_dir():
     return Path.home() / "Documents"
 
 
+# Mac App Store 版：打包時放一個 mas_build.txt；SANDBOXED＝正在蘋果沙盒裡執行
+MAS_BUILD = (ROOT / "mas_build.txt").exists() or bool(os.environ.get("SVM_MAS"))
+SANDBOXED = sys.platform == "darwin" and bool(os.environ.get("APP_SANDBOX_CONTAINER_ID"))
 PORTABLE = (ROOT / "projects").exists() or (ROOT / "portable.txt").exists() or bool(os.environ.get("SVM_PORTABLE"))
 if PORTABLE:
     DATA_DIR = ROOT

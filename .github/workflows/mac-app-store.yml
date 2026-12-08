@@ -1,0 +1,120 @@
+name: Mac App Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "上傳到 App Store Connect（不勾只做檢查）"
+        type: boolean
+        default: false
+      e2e:
+        description: "在沙盒裡跑完整流程（會用 GEMINI_API_KEY 生圖，約幾元台幣）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  mas:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      GH_TOKEN: ${{ github.token }}
+      APP: build/dist/Story Video Maker.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r engine/requirements.txt "pyinstaller>=6.10" pyinstaller-hooks-contrib "pyjwt[crypto]"
+
+      - name: Build StoreKit helper
+        run: |
+          xcodebuild -version
+          bash build/mac/storekit/build.sh
+
+      - name: Build .app (App Store version)
+        working-directory: build
+        env:
+          SVM_MAS: "1"
+          SVM_BUILD_NUMBER: ${{ github.run_number }}
+        run: python -m PyInstaller StoryVideoMaker.spec --noconfirm --clean --distpath dist --workpath work
+
+      - name: Sandbox self test
+        timeout-minutes: 10
+        run: |
+          rm -rf "/tmp/sbx" && mkdir -p /tmp/sbx && cp -R "$APP" "/tmp/sbx/Story Video Maker.app"
+          python build/mac/mas_sign.py testsign "/tmp/sbx/Story Video Maker.app"
+          "/tmp/sbx/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --selftest --deep | tee selftest.log
+          grep -q "info sandboxed True" selftest.log || { echo "沒有在沙盒裡執行"; exit 1; }
+          grep -q "SELFTEST OK" selftest.log
+
+      - name: Sandbox launch test
+        timeout-minutes: 3
+        run: |
+          "/tmp/sbx/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" > launch.log 2>&1 &
+          PID=$!
+          sleep 40
+          if kill -0 $PID 2>/dev/null; then kill $PID; else echo "App exited"; cat launch.log; exit 1; fi
+          tail -20 launch.log
+          cat "$HOME/Library/Containers/com.alab.storyvideomaker/Data/Library/Application Support/StoryVideoMaker/logs/error.log" 2>/dev/null || true
+          grep -q "UI loaded" launch.log && grep -q "API connected" launch.log
+
+      - name: Sandbox E2E full pipeline (real Gemini)
+        if: ${{ inputs.e2e }}
+        timeout-minutes: 40
+        env:
+          PYTHONUNBUFFERED: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          C="$HOME/Library/Containers/com.alab.storyvideomaker/Data"
+          # 試用鎖只在有 mas_build.txt 時啟用；完整流程測試用拿掉標記的副本
+          find "/tmp/sbx/Story Video Maker.app" -name mas_build.txt -delete
+          python build/mac/mas_sign.py testsign "/tmp/sbx/Story Video Maker.app" > /dev/null
+          say -v Meijia -r 170 -o /tmp/e2e.aiff "從前從前，在一座安靜的海邊小鎮，住著一位喜歡畫畫的老奶奶。每天傍晚，她都會帶著畫架走到燈塔旁，把夕陽畫進她的小本子。有一天，一個迷路的小男孩坐到她身邊，好奇地看著她畫畫。老奶奶笑著遞給他一支畫筆，兩個人一起把天空塗成了溫柔的橘色。"
+          python -c "import imageio_ffmpeg,subprocess;subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-i','/tmp/e2e.aiff','-ar','24000','-ac','1','$C/e2e_in.wav'],check=True)"
+          SVM_E2E_AUDIO="$C/e2e_in.wav" SVM_E2E_OUT="$C/e2e_out" "/tmp/sbx/Story Video Maker.app/Contents/MacOS/StoryVideoMaker" --e2e
+          mkdir -p e2e_out && cp -R "$C/e2e_out/." e2e_out/
+
+      - name: Publish sandbox test results
+        if: ${{ always() && inputs.e2e }}
+        run: |
+          C="$HOME/Library/Containers/com.alab.storyvideomaker/Data"
+          mkdir -p e2e_out && cp selftest.log launch.log e2e_out/ 2>/dev/null || true
+          cp -R "$C/Library/Application Support/StoryVideoMaker/logs" e2e_out/ 2>/dev/null || true
+          cd e2e_out && zip -qr ../mas_results.zip . -x "projects/*" && cd ..
+          gh release delete mas-test-latest --yes --cleanup-tag || true
+          gh release create mas-test-latest mas_results.zip --title "Mac App Store 版測試結果（最新）" --notes "${{ github.sha }}" --prerelease
+
+      - name: Check Apple secrets
+        id: secrets
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          if [ -n "$missing" ]; then echo "缺少 secret：$missing（只做沙盒測試，不簽章上傳）"; echo "ok=false" >> $GITHUB_OUTPUT; else echo "ok=true" >> $GITHUB_OUTPUT; fi
+
+      - name: Sign and package (.pkg)
+        if: ${{ steps.secrets.outputs.ok == 'true' }}
+        run: python build/mac/mas_sign.py sign "$APP"
+
+      - name: Validate / upload to App Store Connect
+        if: ${{ steps.secrets.outputs.ok == 'true' }}
+        run: |
+          if [ "${{ inputs.upload }}" = "true" ]; then
+            python build/mac/mas_sign.py upload build/dist/StoryVideoMaker-mas.pkg
+          else
+            python build/mac/mas_sign.py upload build/dist/StoryVideoMaker-mas.pkg --validate-only
+          fi
