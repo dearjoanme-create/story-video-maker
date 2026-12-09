@@ -167,9 +167,13 @@ def keychain(work, saved):
         k.write_text(c["key"])
         der = Path(work) / f"{ctype}.cer"
         der.write_bytes(base64.b64decode(c["cert"]))
-        run(["security", "import", k, "-k", kc, "-f", "openssl", "-t", "priv", "-T", "/usr/bin/codesign",
+        crt = Path(work) / f"{ctype}.crt.pem"
+        run(["/usr/bin/openssl", "x509", "-inform", "DER", "-in", der, "-out", crt])
+        p12 = Path(work) / f"{ctype}.p12"
+        # 用系統內建的 LibreSSL 打包，格式 macOS 鑰匙圈一定讀得懂
+        run(["/usr/bin/openssl", "pkcs12", "-export", "-inkey", k, "-in", crt, "-out", p12, "-passout", "pass:svm"])
+        run(["security", "import", p12, "-k", kc, "-f", "pkcs12", "-P", "svm", "-T", "/usr/bin/codesign",
              "-T", "/usr/bin/productbuild", "-T", "/usr/bin/security"])
-        run(["security", "import", der, "-k", kc, "-f", "x509", "-t", "cert"])
         ids[ctype] = hashlib.sha1(der.read_bytes()).hexdigest().upper()
     run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", pw, kc])
     run(["security", "find-identity", "-v", kc], check=False)
