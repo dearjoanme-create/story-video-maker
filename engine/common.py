@@ -50,6 +50,11 @@ def _documents_dir():
     return Path.home() / "Documents"
 
 
+# 檔案類型只用 Python 內建的對照表（Mac 沙盒裡不能讀 /etc/apache2/mime.types 等系統檔）
+import mimetypes as _mimetypes
+_mimetypes.knownfiles = []
+_mimetypes.init()
+
 # Mac App Store 版：打包時放一個 mas_build.txt；SANDBOXED＝正在蘋果沙盒裡執行
 MAS_BUILD = (ROOT / "mas_build.txt").exists() or bool(os.environ.get("SVM_MAS"))
 SANDBOXED = sys.platform == "darwin" and bool(os.environ.get("APP_SANDBOX_CONTAINER_ID"))
