@@ -29,6 +29,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Xcode 27.1
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | sort | tail -1)
+          [ -n "$X" ] || { echo "這台雲端 Mac 沒有 Xcode 27.1"; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+          xcrun --show-sdk-version
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
