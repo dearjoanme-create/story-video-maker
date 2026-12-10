@@ -94,19 +94,22 @@ jobs:
       - name: Package for testing
         run: |
           # 1) 免安裝版：解壓縮後直接點 StoryVideoMaker.exe
-          Compress-Archive -Path build\dist\StoryVideoMaker -DestinationPath "StoryVideoMaker-Windows-免安裝版.zip" -Force
+          Compress-Archive -Path build\dist\StoryVideoMaker -DestinationPath "StoryVideoMaker-Windows-portable.zip" -Force
           # 2) MSIX 試裝版（跟 Microsoft Store 版最接近）
           $kit = "msix_test"
           New-Item -ItemType Directory -Force "$kit\msix", "$kit\cert" | Out-Null
           Copy-Item build\msix\*_test.msix "$kit\msix\"
           Copy-Item build\cert\test_cert.cer "$kit\cert\"
           Copy-Item build\install_test.ps1 "$kit\"
-          Compress-Archive -Path "$kit\*" -DestinationPath "StoryVideoMaker-Windows-安裝版測試.zip" -Force
+          Compress-Archive -Path "$kit\*" -DestinationPath "StoryVideoMaker-Windows-msix-test.zip" -Force
           Get-ChildItem *.zip | Format-Table Name, Length
 
       - name: Publish Windows build
         run: |
           gh release delete windows-latest --yes --cleanup-tag 2>$null
-          gh release create windows-latest "StoryVideoMaker-Windows-免安裝版.zip" "StoryVideoMaker-Windows-安裝版測試.zip" `
-            --title "Windows 版（最新測試版）" --notes "${{ github.sha }}" --prerelease
-          gh release upload windows-latest build\msix\*_store.msix
+          Start-Sleep -Seconds 5
+          gh release create windows-latest --title "Windows 版（最新測試版）" --notes "${{ github.sha }}" --prerelease
+          Start-Sleep -Seconds 5
+          $store = (Get-ChildItem build\msix\*_store.msix | Select-Object -First 1).FullName
+          gh release upload windows-latest "StoryVideoMaker-Windows-portable.zip" "StoryVideoMaker-Windows-msix-test.zip" $store --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }
