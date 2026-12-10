@@ -222,6 +222,8 @@ def _deep_test():
 
 
 def main():
+    if os.environ.get("SVM_STDOUT"):     # 測試用：把輸出寫進檔案（Windows 視窗程式沒有主控台）
+        sys.stdout = sys.stderr = open(os.environ["SVM_STDOUT"], "a", encoding="utf-8", buffering=1)
     if "--e2e" in sys.argv:
         init_user_data()
         import e2e_test

@@ -1,0 +1,112 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "跑完整流程（會用 GEMINI_API_KEY 生圖，約幾元台幣）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+      GH_TOKEN: ${{ github.token }}
+      EXE: build\dist\StoryVideoMaker\StoryVideoMaker.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r engine/requirements.txt "pyinstaller>=6.10" pyinstaller-hooks-contrib
+
+      - name: Self test (source)
+        timeout-minutes: 10
+        run: python engine/app.py --selftest --deep
+
+      - name: Build exe
+        run: python -m PyInstaller build\StoryVideoMaker.spec --noconfirm --clean --distpath build\dist --workpath build\work
+
+      - name: Self test (exe)
+        timeout-minutes: 10
+        run: |
+          $env:SVM_STDOUT = "$PWD\selftest.log"
+          $p = Start-Process -FilePath $env:EXE -ArgumentList "--selftest","--deep" -Wait -PassThru
+          Get-Content selftest.log -Encoding utf8
+          if (-not (Select-String -Path selftest.log -Pattern "SELFTEST OK" -Quiet)) { exit 1 }
+
+      - name: Launch test (window opens, UI connects)
+        timeout-minutes: 3
+        run: |
+          $env:SVM_STDOUT = "$PWD\launch.log"
+          $p = Start-Process -FilePath $env:EXE -PassThru
+          Start-Sleep -Seconds 45
+          if ($p.HasExited) { Write-Host "App exited"; Get-Content launch.log -Encoding utf8; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Get-Content launch.log -Encoding utf8 | Select-Object -Last 20
+          $err = "$env:LOCALAPPDATA\StoryVideoMaker\logs\error.log"
+          if (Test-Path $err) { Get-Content $err -Encoding utf8 }
+          $t = Get-Content launch.log -Raw -Encoding utf8
+          if (-not ($t -match "UI loaded" -and $t -match "API connected")) { exit 1 }
+
+      - name: E2E full pipeline (real Gemini)
+        if: ${{ inputs.e2e }}
+        timeout-minutes: 40
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          $env:SVM_DATA_DIR = "$env:RUNNER_TEMP\e2edata"
+          $env:SVM_PROJECTS_DIR = "$env:RUNNER_TEMP\e2eprojects"
+          $env:SVM_E2E_OUT = "$PWD\e2e_out"
+          $env:SVM_E2E_AUDIO = "$PWD\tests\e2e_story.wav"
+          $env:SVM_STDOUT = "$PWD\e2e.log"
+          $p = Start-Process -FilePath $env:EXE -ArgumentList "--e2e" -Wait -PassThru
+          Get-Content e2e.log -Encoding utf8 | Select-Object -Last 60
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Publish test results
+        if: ${{ always() && inputs.e2e }}
+        run: |
+          New-Item -ItemType Directory -Force e2e_out | Out-Null
+          Copy-Item selftest.log, launch.log, e2e.log e2e_out -ErrorAction SilentlyContinue
+          Compress-Archive -Path e2e_out\* -DestinationPath win_results.zip -Force
+          gh release delete windows-test-latest --yes --cleanup-tag 2>$null
+          gh release create windows-test-latest win_results.zip --title "Windows 版測試結果（最新）" --notes "${{ github.sha }}" --prerelease
+
+      - name: Make MSIX
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build\make_msix.ps1
+
+      - name: Package for testing
+        run: |
+          # 1) 免安裝版：解壓縮後直接點 StoryVideoMaker.exe
+          Compress-Archive -Path build\dist\StoryVideoMaker -DestinationPath "StoryVideoMaker-Windows-免安裝版.zip" -Force
+          # 2) MSIX 試裝版（跟 Microsoft Store 版最接近）
+          $kit = "msix_test"
+          New-Item -ItemType Directory -Force "$kit\msix", "$kit\cert" | Out-Null
+          Copy-Item build\msix\*_test.msix "$kit\msix\"
+          Copy-Item build\cert\test_cert.cer "$kit\cert\"
+          Copy-Item build\install_test.ps1 "$kit\"
+          Compress-Archive -Path "$kit\*" -DestinationPath "StoryVideoMaker-Windows-安裝版測試.zip" -Force
+          Get-ChildItem *.zip | Format-Table Name, Length
+
+      - name: Publish Windows build
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag 2>$null
+          gh release create windows-latest "StoryVideoMaker-Windows-免安裝版.zip" "StoryVideoMaker-Windows-安裝版測試.zip" `
+            --title "Windows 版（最新測試版）" --notes "${{ github.sha }}" --prerelease
+          gh release upload windows-latest build\msix\*_store.msix

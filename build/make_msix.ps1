@@ -38,7 +38,9 @@ New-Item -ItemType Directory -Force -Path "$layout\StoryVideoMaker" | Out-Null
 Copy-Item "$dist\*" "$layout\StoryVideoMaker" -Recurse -Force
 
 # 圖示
-& "$root\.venv\Scripts\python.exe" "$here\make_assets.py" "$layout\Assets"
+$py = "$root\.venv\Scripts\python.exe"
+if (-not (Test-Path $py)) { $py = "python" }
+& $py "$here\make_assets.py" "$layout\Assets"
 if ($LASTEXITCODE -ne 0) { throw "產生圖示失敗" }
 
 # 套件說明檔
