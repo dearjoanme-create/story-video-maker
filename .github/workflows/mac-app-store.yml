@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   mas:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
