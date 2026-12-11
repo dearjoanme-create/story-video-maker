@@ -27,7 +27,9 @@ DEFAULT_YT = {
         "label_color": [255, 236, 170],
         "text_size": 0,            # 大字大小（像素，首圖 1280×720）；0 = 自動
         "line_gap": 1.15,          # 行距（字高的倍數）
-        "margin": 64,              # 與左邊的距離
+        "margin": 64,              # 與邊緣的距離
+        "align": "left",           # 文字位置：left 靠左／center 置中／right 靠右
+        "pos_y": 50,               # 上下位置（文字區中心在畫面高度的百分比，50 = 正中間）
         "label_font_path": "",     # 小字字型；空白 = 跟大字一樣
         "label_size": 0,           # 小字大小；0 = 自動（大字的 0.42 倍）
         "label_box": True,         # 小字底框
@@ -245,12 +247,17 @@ def compose_thumbnail(art_path, hook, label, fonts, tcfg, dst):
     l, t = (img.width - W) // 2, (img.height - H) // 2
     img = img.crop((l, t, l + W, t + H))
 
-    # 左側柔和變暗，讓字更清楚（只在文字區）
+    align = tcfg.get("align") if tcfg.get("align") in ("left", "center", "right") else "left"
+    # 文字那一側柔和變暗，讓字更清楚
     shade = Image.new("L", (W, H), 0)
     sd = ImageDraw.Draw(shade)
-    for x in range(int(W * 0.62)):
-        a = int(110 * (1 - x / (W * 0.62)) ** 1.6)
-        sd.line([(x, 0), (x, H)], fill=a)
+    if align == "center":
+        shade = Image.new("L", (W, H), 55)
+    else:
+        for x in range(int(W * 0.62)):
+            a = int(110 * (1 - x / (W * 0.62)) ** 1.6)
+            xx = x if align == "left" else W - 1 - x
+            sd.line([(xx, 0), (xx, H)], fill=a)
     img = Image.composite(Image.new("RGB", (W, H), (20, 14, 40)), img, shade)
 
     box_w = int(W * 0.52)
@@ -278,7 +285,16 @@ def compose_thumbnail(art_path, hook, label, fonts, tcfg, dst):
     lf = MixedFont(lfont, fb, lsize)
     line_h = int(size * gap)
     block_h = size + line_h * (len(lines) - 1) + (int(lsize * 1.9) if label else 0)
-    y0 = (H - block_h) // 2
+    pos_y = float(tcfg.get("pos_y", 50) or 50)
+    y0 = int(H * pos_y / 100 - block_h / 2)
+    y0 = max(16, min(H - block_h - 16, y0))
+
+    def xat(width, extra=0):          # 這一行文字的左邊 x
+        if align == "center":
+            return int((W - width) / 2)
+        if align == "right":
+            return int(W - x0 - width - extra)
+        return x0 + extra
     stroke = int(tcfg["stroke_width"]) if tcfg.get("stroke_width") is not None else max(4, size // 18)
     bases = [y0 + int(size * 0.9) + k * line_h for k in range(len(lines))]   # 每行的基線
     lbase = bases[-1] + int(lsize * 1.9)
@@ -286,9 +302,10 @@ def compose_thumbnail(art_path, hook, label, fonts, tcfg, dst):
         from PIL import Image as _I
         pad_x, pad_y = int(lsize * 0.45), int(lsize * 0.28)
         lw = lf.width(label)
+        lx = xat(lw, 4)
         pill = _I.new("L", (W, H), 0)
         ImageDraw.Draw(pill).rounded_rectangle(
-            [x0 + 4 - pad_x, lbase - int(lsize * 0.95) - pad_y, x0 + 4 + lw + pad_x, lbase + int(lsize * 0.22) + pad_y],
+            [lx - pad_x, lbase - int(lsize * 0.95) - pad_y, lx + lw + pad_x, lbase + int(lsize * 0.22) + pad_y],
             radius=int(lsize * 0.4), fill=int(255 * float(tcfg.get("label_box_opacity", 59)) / 100))
         img = _I.composite(_I.new("RGB", (W, H), tuple(tcfg.get("label_box_color", [20, 14, 40]))), img, pill)
 
@@ -296,16 +313,16 @@ def compose_thumbnail(art_path, hook, label, fonts, tcfg, dst):
     sh = Image.new("L", (W, H), 0)
     shd = ImageDraw.Draw(sh)
     for ln, b in zip(lines, bases):
-        mf.draw(shd, (x0 + 6, b + 8), ln, fill=200, stroke_width=stroke, stroke_fill=200)
+        mf.draw(shd, (xat(mf.width(ln)) + 6, b + 8), ln, fill=200, stroke_width=stroke, stroke_fill=200)
     sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, sh.point(lambda v: int(v * 0.55)))
 
     d = ImageDraw.Draw(img)
     for ln, b in zip(lines, bases):
-        mf.draw(d, (x0, b), ln, fill=tuple(tcfg["text_color"]), stroke_width=stroke,
+        mf.draw(d, (xat(mf.width(ln)), b), ln, fill=tuple(tcfg["text_color"]), stroke_width=stroke,
                 stroke_fill=tuple(tcfg["stroke_color"]))
     if label:
-        lf.draw(d, (x0 + 4, lbase), label, fill=tuple(tcfg["label_color"]),
+        lf.draw(d, (xat(lf.width(label), 4), lbase), label, fill=tuple(tcfg["label_color"]),
                 stroke_width=max(2, stroke // 3), stroke_fill=tuple(tcfg["stroke_color"]))
     q = 92
     while True:
@@ -329,6 +346,41 @@ def _gather(project):
     return data, scenes, st or {}, act_list, acts_txt, sc_txt
 
 
+def _thumb_list(res):
+    """AI 可能回 {"thumbnails": [...]}、[{"thumbnails": [...]}] 或直接 [{hook, art}, ...]。"""
+    items = res if isinstance(res, list) else [res]
+    for it in items:
+        if isinstance(it, dict) and isinstance(it.get("thumbnails"), list):
+            items = it["thumbnails"]
+            break
+    out = [t for t in items if isinstance(t, dict) and str(t.get("art", "")).strip()]
+    for t in out:
+        t["hook"] = str(t.get("hook", "")).strip()
+        try:
+            t["act_no"] = int(t.get("act_no") or 0)
+        except (TypeError, ValueError):
+            t["act_no"] = 0
+    return out
+
+
+def _use_publish_hooks(project, meta):
+    """上架資料已經有「圖上的字」：選過的那個用在每張；沒選就依序用前幾個。"""
+    try:
+        import publish
+        d = publish.load(project)
+    except Exception:
+        return
+    hooks = d.get("hooks") or []
+    if not hooks:
+        return
+    pick = d.get("hook_pick")
+    for i, th in enumerate(meta["thumbnails"]):
+        if isinstance(pick, int) and 0 <= pick < len(hooks):
+            th["hook"] = hooks[pick]
+        elif i < len(hooks):
+            th["hook"] = hooks[i]
+
+
 def generate_ideas(project, ycfg):
     """請 AI 想 3 張首圖的畫面與標語。"""
     import content_types
@@ -341,11 +393,17 @@ def generate_ideas(project, ycfg):
                            people=content_types.people_rule(people).replace("絕對不要描寫臉部。", "不描寫臉部。"))
     cfg = app_settings()["llm"]
     print(f"  請 AI 構思首圖畫面與標語（{cfg['model']}）……")
-    res, usage = _call(_client(), cfg["model"], prompt, int(cfg.get("max_retries", 3)))
-    meta = res[0] if isinstance(res, list) else res
-    if not meta.get("thumbnails"):
+    thumbs, usage = [], {}
+    for attempt in range(2):
+        res, usage = _call(_client(), cfg["model"], prompt, int(cfg.get("max_retries", 3)))
+        thumbs = _thumb_list(res)
+        if thumbs:
+            break
+        print("  ⚠ AI 回傳的格式不完整，再問一次……")
+    if not thumbs:
         raise UserError("AI 回傳的內容不完整，請再執行一次。")
-    meta = {"thumbnails": meta["thumbnails"][:v], "series_label": ""}
+    meta = {"thumbnails": thumbs[:v], "series_label": ""}
+    _use_publish_hooks(project, meta)
     man = load_json(project.manifest, default={})
     man.setdefault("llm_usage", []).append({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "model": cfg["model"],
                                             "kind": "首圖構想", **usage})

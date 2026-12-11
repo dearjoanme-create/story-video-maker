@@ -316,3 +316,8 @@ button.opt.on{border-color:var(--accent);background:var(--gold-bg)}
 .warn{color:var(--warn)}
 .field input[type=datetime-local]{color-scheme:dark}
 .hookopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.pwrap{position:relative;display:flex}
+.pwrap .pcard{flex:1}
+.pdel{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:8px;border:1px solid var(--line2);background:rgba(15,18,34,.85);color:var(--ink);font-size:12px;cursor:pointer;opacity:0;transition:opacity .15s}
+.pwrap:hover .pdel,.pdel:focus-visible{opacity:1}
+.pdel:hover{border-color:var(--bad,#e5484d);color:#ffb4b4}

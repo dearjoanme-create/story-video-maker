@@ -160,9 +160,10 @@ function homeView() {
   const projs = S.projects.length ? S.projects.map(p => {
     const s = p.status; const lab = s.video ? ['完成', 'var(--ok)'] : s.images_running ? ['批次生成中', 'var(--accent)'] :
       s.scenes ? [`圖片 ${s.images_done} / ${s.scenes}`, 'var(--accent)'] : s.srt ? ['已有字幕', 'var(--muted)'] : s.audio ? ['已匯入旁白', 'var(--muted)'] : ['新影片', 'var(--muted)'];
-    return `<button type="button" class="pcard" data-open="${esc(p.name)}">
+    return `<div class="pwrap"><button type="button" class="pcard" data-open="${esc(p.name)}">
       <span class="thumb" style="${p.thumb ? `background-image:url('${p.thumb}')` : ''}">${p.thumb ? '' : '還沒有圖片'}</span>
-      <span class="meta"><strong>${esc(p.name)}</strong><span class="row sm"><span class="muted">${s.duration ? fmt(s.duration) : '—'}</span><span class="grow"></span><span style="color:${lab[1]}">${lab[0]}</span></span></span></button>`;
+      <span class="meta"><strong>${esc(p.name)}</strong><span class="row sm"><span class="muted">${s.duration ? fmt(s.duration) : '—'}</span><span class="grow"></span><span style="color:${lab[1]}">${lab[0]}</span></span></span></button>
+      <button type="button" class="pdel" data-del="${esc(p.name)}" aria-label="刪除 ${esc(p.name)}" title="刪除這支影片">刪除</button></div>`;
   }).join('') : `<p class="muted">還沒有影片。把旁白音檔拖到上面，建立第一支影片吧。</p>`;
   return `<header class="topbar"><div class="brand">${logo()}<span>Story Video Maker</span></div><span class="grow"></span>${keyPill()}
     <button type="button" class="btn ghost sm" data-act="settings">${ICON.gear}設定</button></header>
@@ -212,7 +213,7 @@ function budgetPill() {
 function menuHtml() {
   if (!S.menu) return '';
   const items = [['folder', '打開影片資料夾'], ['open-images', '打開圖片資料夾'], ['edit-scenes', '用文字檔修改場景清單'], ['sync-txt', '讀取 scenes.txt 的修改'],
-    ['open-story', '用文字檔修改內容設定'], ['restore', '還原到某個版本'], ['logs', '打開紀錄資料夾']];
+    ['open-story', '用文字檔修改內容設定'], ['restore', '還原到某個版本'], ['logs', '打開紀錄資料夾'], ['del-project', '刪除這支影片']];
   return `<div class="menu-pop" role="menu">${items.map(([k, l]) => `<button type="button" role="menuitem" data-act="${k}">${l}</button>`).join('')}</div>`;
 }
 
@@ -824,7 +825,10 @@ function thumbStylePanel() {
           <label class="row sm"><input type="checkbox" data-tpauto="text_size" ${autoSize ? 'checked' : ''}> 大小自動（放得下的最大字）</label>
           ${autoSize ? '' : rng('text_size', '大小', 40, 240, 2, t.text_size, ' px')}
           ${rng('line_gap', '行距', 0.9, 1.8, 0.05, t.line_gap ?? 1.15, ' 倍')}
-          ${rng('margin', '與左邊距離', 16, 400, 4, t.margin ?? 64, ' px')}
+          <div class="field" style="margin:0"><label for="tp-align">文字位置</label><select id="tp-align" data-tp="align">
+            ${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(([v, l]) => `<option value="${v}" ${(t.align || 'left') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          ${rng('pos_y', '上下位置', 10, 90, 1, t.pos_y ?? 50, '%（50 = 正中間）')}
+          ${rng('margin', '與邊緣距離', 16, 400, 4, t.margin ?? 64, ' px')}
           <div class="row" style="gap:14px;align-items:flex-end">${col('text_color', '文字')}${col('stroke_color', '外框')}
             <div class="grow">${rng('stroke_width', '外框粗細', 0, 16, 1, t.stroke_width ?? 8)}</div></div></div>
         <div class="tgroup"><strong>小字</strong>
@@ -870,6 +874,7 @@ function publishPanel() {
   return `<section class="panel"><div class="row"><h3>標題（${pb.titles.length} 個選項）</h3><span class="muted sm">點一個帶到下面，也可以直接改</span><span class="grow"></span>
       <button type="button" class="btn ghost sm" data-act="pub-gen" ${busy() ? 'disabled' : ''}>重新產生</button></div>
       <div class="col" style="gap:6px">${titles}</div>
+      ${hookOptions()}
       <div class="field"><label for="pub-title">上架標題</label><div class="row"><input type="text" id="pub-title" class="inp grow" maxlength="100" value="${esc(f.title || '')}">
         <button type="button" class="btn ghost sm" data-act="pub-copy-title">${ICON.copy}複製</button></div></div>
       <div class="field"><label for="pub-desc">說明欄${pb.chapters && pb.chapters.length ? `（已接上 ${pb.chapters.length} 個章節時間）` : ''}</label>
@@ -960,21 +965,23 @@ function pagePublish() {
     `<div class="col">
       ${publishPanel()}
       <section class="panel"><div class="row"><h3>選一張首圖</h3><span class="muted sm">標語想自己換行就打「/」；改完在下面預覽，按「套用到所有首圖」（不花錢）</span></div>
-        <div class="yths">${thumbs}</div>${hookOptions()}</section>
+        <div class="yths">${thumbs}</div></section>
       ${thumbStylePanel()}</div>`;
 }
 
 function hookOptions() {
   const hs = (S.proj.publish && S.proj.publish.hooks) || [];
   if (!hs.length) return '';
-  const y = S.proj.youtube, cur = y && (y.thumbs.find(t => t.chosen) || {}).hook;
-  return `<div class="row" style="margin-top:12px"><h3 style="margin:0">圖上的字（${hs.length} 個選項）</h3><span class="muted sm">點一個，換到「已選擇」的那張首圖上（不花錢）</span></div>
+  const y = S.proj.youtube, pk = S.proj.publish.hook_pick;
+  const cur = y ? (y.thumbs.find(t => t.chosen) || {}).hook : (pk != null ? hs[pk] : null);
+  return `<div class="row" style="margin-top:12px"><h3 style="margin:0">圖上的字（${hs.length} 個選項）</h3><span class="muted sm">${y ? '點一個，換到「已選擇」的那張首圖上（不花錢）' : '先點一個，產生首圖時 3 張都會用這句；沒選就依序用前 3 個'}</span></div>
     <div class="hookopts">${hs.map((h, i) => `<button type="button" class="opt ${h === cur ? 'on' : ''}" data-hookopt="${i}"><span class="badge">${i + 1}</span><span>${esc(h)}</span></button>`).join('')}</div>`;
 }
 
 async function applyHook(i) {
   const y = S.proj.youtube, h = S.proj.publish.hooks[i];
-  if (!y) return;
+  try { await call('publish_pick_hook', S.proj.name, i); } catch (e) { return; }
+  if (!y) { await refreshProject(); toast(`產生首圖時會用「${h.replace(/\//g, ' ')}」`, 'ok'); return render(); }
   const ch = y.thumbs.find(t => t.chosen) || y.thumbs.find(t => t.img);
   if (!ch) return toast('先選一張首圖', 'err');
   const hooks = y.thumbs.map(t => { if (t.no === ch.no) return h; const el = document.querySelector(`[data-hook="${t.no}"]`); return el ? el.value : t.hook; });
@@ -982,6 +989,14 @@ async function applyHook(i) {
     const r = await call('youtube_relayout', S.proj.name, hooks, $('#yt-label') ? $('#yt-label').value : y.label);
     await refreshProject(); toast(`已換上「${h.replace(/\//g, ' ')}」` + (r.missing ? `（手寫字體沒有這些字，已用正黑體補：${r.missing}）` : ''), 'ok'); render();
   } catch (e) { }
+}
+
+async function deleteProject(name) {
+  if (!(await confirmDialog(`確定要刪除「${name}」嗎？\n整個影片資料夾（音檔、字幕、圖片、影片）會移到資源回收筒，需要時可以從回收筒還原。`))) return;
+  let r; try { r = await call('delete_project', name); } catch (e) { return; }
+  toast(`已刪除「${name}」（移到${r.where === '資源回收筒' || r.where === '垃圾桶' ? r.where : '：' + r.where}）`, 'ok');
+  if (S.view === 'project') return go('home');
+  await refreshProjects(); render();
 }
 
 async function publishSave() {
@@ -1089,6 +1104,7 @@ async function onClick(e) {
     if (d.delRef) { await call('delete_reference', d.delRef); await refreshState(); render(); return; }
     if (d.cuePlay != null) return playCue(Number(d.cuePlay));
     if (d.tpno) { S.thumbNo = Number(d.tpno); render(); return thumbPreview(0); }
+    if (d.del) return deleteProject(d.del);
     if (d.hookopt != null) return applyHook(Number(d.hookopt));
     if (d.pubTitle != null) { $('#pub-title').value = S.proj.publish.titles[Number(d.pubTitle)]; document.querySelectorAll('[data-pub-title]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (d.ytThumb) { await call('youtube_pick', S.proj.name, Number(d.ytThumb)); await refreshProject(); toast('已選擇首圖'); return render(); }
@@ -1105,6 +1121,7 @@ async function onClick(e) {
       case 'pub-gen': return startRun('publish');
       case 'pub-save': return publishSave();
       case 'pub-upload': return uploadNow();
+      case 'del-project': S.menu = false; return deleteProject(S.proj.name);
       case 'pub-reject': return rejectNow();
       case 'yt-auth': return ytAuthDialog();
       case 'pub-copy-title': return copyText($('#pub-title').value);

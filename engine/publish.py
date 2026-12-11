@@ -77,9 +77,15 @@ def generate(project):
                            chapters="\n".join(c["title"] for c in chapters) or "（沒有章節）")
     cfg = app_settings()["llm"]
     print(f"  請 AI 寫標題、說明欄、標籤（{cfg['model']}）……")
-    res, usage = _call(_client(), cfg["model"], prompt, int(cfg.get("max_retries", 3)))
-    r = res[0] if isinstance(res, list) else res
-    titles = [str(t).strip() for t in (r.get("titles") or []) if str(t).strip()][:N_TITLES]
+    r, titles, usage = {}, [], {}
+    for attempt in range(2):
+        res, usage = _call(_client(), cfg["model"], prompt, int(cfg.get("max_retries", 3)))
+        items = res if isinstance(res, list) else [res]
+        r = next((x for x in items if isinstance(x, dict) and x.get("titles")), {})
+        titles = [str(t).strip() for t in (r.get("titles") or []) if str(t).strip()][:N_TITLES]
+        if titles:
+            break
+        print("  ⚠ AI 回傳的格式不完整，再問一次……")
     if not titles:
         raise UserError("AI 回傳的內容不完整，請再執行一次。")
     hooks = [str(t).strip() for t in (r.get("hooks") or []) if str(t).strip()][:N_HOOKS]
@@ -98,6 +104,16 @@ def generate(project):
     save_json(project.manifest, man)
     print(f"  ✔ 標題 {len(titles)} 個、首圖大字 {len(hooks)} 個、標籤 {len(tags)} 個" + (f"、章節 {len(chapters)} 個" if chapters else ""))
     return data
+
+
+def pick_hook(project, index):
+    data = load(project)
+    hooks = data.get("hooks") or []
+    if not 0 <= index < len(hooks):
+        raise UserError("沒有這個選項。")
+    data["hook_pick"] = index
+    save_json(path(project), data)
+    return {"hook_pick": index, "hook": hooks[index]}
 
 
 def reject(project, reason):

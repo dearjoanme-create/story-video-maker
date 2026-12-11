@@ -283,6 +283,41 @@ class _Cancelled(Exception):
 RUNNER = Runner()
 
 
+def _trash(path):
+    """移到資源回收筒；回傳「回收筒」或備用資料夾路徑。"""
+    path = Path(path)
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class SHFILEOPSTRUCTW(ctypes.Structure):
+                _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                            ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_uint16), ("fAnyOperationsAborted", wintypes.BOOL),
+                            ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+            FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FOF_NOERRORUI = 3, 0x40, 0x10, 0x4, 0x400
+            op = SHFILEOPSTRUCTW(None, FO_DELETE, str(path.resolve()) + "\0", None,
+                                 FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI, False, None, None)
+            if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not path.exists():
+                return "資源回收筒"
+        except Exception:
+            pass
+    elif sys.platform == "darwin":
+        try:
+            from Foundation import NSURL, NSFileManager
+            ok = NSFileManager.defaultManager().trashItemAtURL_resultingItemURL_error_(
+                NSURL.fileURLWithPath_(str(path)), None, None)
+            if (ok[0] if isinstance(ok, tuple) else ok) and not path.exists():
+                return "垃圾桶"
+        except Exception:
+            pass
+    dst_dir = PROJECTS_DIR / "_已刪除"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / f"{path.name}_{time.strftime('%Y%m%d%H%M%S')}"
+    shutil.move(str(path), str(dst))
+    return str(dst_dir)
+
+
 def reveal_path(p):
     """在檔案總管裡打開所在的資料夾，並選取這個檔案。"""
     p = Path(p)
@@ -1236,6 +1271,7 @@ class Api:
         if p:
             _set_current(p.name)
         jid = RUNNER.start(step, label, fn)
+        RUNNER.job.project = p.name if p else None
         return {"job": jid}
 
     def _step(self, step, p, args):
@@ -1499,6 +1535,26 @@ class Api:
         p = Project(r["name"])
         kaggle_tts.script_path(p).write_text(script + "\n", encoding="utf-8")
         return r
+
+    @_wrap
+    def delete_project(self, name):
+        """刪除影片：整個資料夾移到資源回收筒（不行的話移到影片資料夾裡的「_已刪除」）。"""
+        p = _project(name)
+        j = RUNNER.job
+        if RUNNER.busy() and getattr(j, "project", None) == p.name:
+            raise UserError(f"「{j.label}」還在處理這支影片，請等它完成或先取消。")
+        where = _trash(p.dir)
+        st = load_state()
+        if st.get("current_project") == p.name:
+            st.pop("current_project", None)
+            save_state(st)
+            common.ACTIVE_PROJECT = None
+        return {"where": where}
+
+    @_wrap
+    def publish_pick_hook(self, name, index):
+        import publish
+        return publish.pick_hook(_project(name), int(index))
 
     @_wrap
     def publish_reject(self, name, reason):

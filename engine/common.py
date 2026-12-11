@@ -773,7 +773,7 @@ def scene_image(project, scene, own=None):
 def list_projects():
     if not PROJECTS_DIR.exists():
         return []
-    return sorted(p.name for p in PROJECTS_DIR.iterdir() if p.is_dir())
+    return sorted(p.name for p in PROJECTS_DIR.iterdir() if p.is_dir() and p.name != "_已刪除")
 
 
 def safe_project_name(name):
