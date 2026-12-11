@@ -581,7 +581,9 @@ function tabSub() {
     <div class="field"><span class="lab">位置</span><div class="seg" role="group" aria-label="位置">${[['bottom', '下方'], ['middle', '中間'], ['top', '上方']].map(([k, l]) =>
       `<button type="button" class="${s.position === k ? 'on' : ''}" data-subpos="${k}">${l}</button>`).join('')}</div></div>
     <div class="field"><label for="mg">與邊緣距離 <span data-val-for="mg">${s.margin}</span>%</label><input type="range" id="mg" min="0" max="30" value="${s.margin}" data-sub="margin" data-num="1"></div>
-    <button type="button" class="btn sm" data-act="sub-precise">精確預覽（用實際合成程式畫在這個場景上）</button>`;
+    <button type="button" class="btn sm" data-act="sub-precise">精確預覽（用實際合成程式畫在這個場景上）</button>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><span class="help grow">修改會自動儲存到這支影片。</span>
+      <button type="button" class="btn" data-act="sub-default">儲存為預設字幕樣式</button></div>`;
 }
 
 function tabMusic() {
@@ -659,14 +661,15 @@ function pageVideo() {
   const actions = `${p.video ? `<button type="button" class="btn" data-act="open-video">${ICON.play}播放完成的影片</button><button type="button" class="btn" data-act="video-loc">${ICON.folder}開啟檔案位置</button><button type="button" class="btn" data-act="export">匯出到…</button>` : ''}
     <button type="button" class="btn primary" data-run="compose" ${busy() || !s.scenes ? 'disabled' : ''}>${p.video ? '重新合成' : '合成影片'}</button>`;
   const dur = s.duration || (p.scenes.length ? Number(p.scenes[p.scenes.length - 1].end || 0) : 0);
-  const prev = p.scenes.length ? `<div class="preview pv ${ratio}" id="pv">
+  const prev = p.scenes.length ? `<div class="pvwrap" id="pvWrap"><div class="preview pv ${ratio}" id="pv">
       <div class="pvimg" id="pvB"></div><div class="pvimg" id="pvA"></div><div class="pvfade" id="pvF"></div>
       <span class="tag" id="pvTag"></span>${S.st.subtitle.enabled ? subOverlay(' ', 'pvSub') : `<span class="tag r">字幕不燒進影片</span>`}
       ${p.audio_url ? '' : '<span class="empty">沒有旁白音檔，無法播放預覽</span>'}</div>
     <div class="pvbar"><button type="button" class="btn primary sm icon-only" data-act="pv-play" id="pvBtn" aria-label="播放或暫停" ${p.audio_url ? '' : 'disabled'}>${ICON.play}</button>
       <span class="t" id="pvTime">00:00 / ${fmt(dur)}</span>
       <input type="range" id="pvSeek" min="0" max="${dur}" step="0.1" value="0" aria-label="播放位置">
-      <button type="button" class="btn ghost sm" data-act="pv-scene">從選取的場景播放</button></div>
+      <button type="button" class="btn ghost sm" data-act="pv-scene">從選取的場景播放</button>
+      <button type="button" class="btn ghost sm icon-only" data-act="pv-full" id="pvFullBtn" aria-label="全螢幕（F）" title="全螢幕（F）">${PV_FULL_ICON}</button></div></div>
     <audio id="pvAud" src="${p.audio_url || ''}" preload="auto"></audio>
     <span class="help">即時預覽：用畫面模擬運鏡、轉場、字幕與配樂，不用等合成。和最後的影片可能有些微差異（例如字體邊緣），想看實際效果可以用字幕設定裡的「精確預覽」。</span>`
     : `<div class="preview"><span class="empty">還沒有場景。</span></div>`;
@@ -682,6 +685,36 @@ function pageVideo() {
 }
 
 /* ---------- 即時預覽播放器 ---------- */
+const PV_FULL_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const PV_EXIT_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+function pvFull() {
+  const w = $('#pvWrap'); if (!w) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  else (w.requestFullscreen ? w.requestFullscreen() : Promise.reject()).catch(() => toast('這台電腦不支援全螢幕預覽', 'err'));
+}
+
+let pvIdle = 0;
+function pvWake() {
+  const w = $('#pvWrap'); if (!w) return;
+  w.classList.remove('idle'); clearTimeout(pvIdle);
+  if (document.fullscreenElement === w) pvIdle = setTimeout(() => w.classList.add('idle'), 2500);
+}
+document.addEventListener('fullscreenchange', () => {
+  const full = !!document.fullscreenElement, b = $('#pvFullBtn');
+  if (b) { b.innerHTML = full ? PV_EXIT_ICON : PV_FULL_ICON; b.setAttribute('aria-label', full ? '離開全螢幕（Esc）' : '全螢幕（F）'); }
+  setTimeout(sizeOverlay, 50); pvWake();
+});
+document.addEventListener('mousemove', () => { if (document.fullscreenElement) pvWake(); });
+document.addEventListener('dblclick', e => { if (e.target.closest && e.target.closest('#pv')) pvFull(); });
+document.addEventListener('keydown', e => {
+  if (S.view !== 'project' || S.step !== 'video' || !$('#pvWrap')) return;
+  if (!$('#modal').classList.contains('hidden')) return;
+  const t = e.target, typing = t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) && !(t.id === 'pvSeek');
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'f' || e.key === 'F') { e.preventDefault(); pvFull(); }
+  else if (e.key === ' ' && (document.fullscreenElement || t === document.body)) { e.preventDefault(); pvToggle(); pvWake(); }
+});
 const PV = { raf: 0, mus: [], musIdx: 0, gain: 0, lastA: null, lastB: null };
 
 function pvScenes() {   // 沒有圖的場景沿用前一張圖（跟合成時一樣）
@@ -1210,6 +1243,8 @@ async function onClick(e) {
       case 'keep-stale': { const r = await call('keep_images', S.proj.name, S.proj.status.stale); await refreshProject(); toast(`已保留 ${r.kept} 張舊圖`, 'ok'); return render(); }
       case 'regen-stale': return startRun('regen', { ids: S.proj.status.stale });
       case 'pv-play': return pvToggle();
+      case 'pv-full': return pvFull();
+      case 'sub-default': { await call('save_settings', 'subtitle', S.st.subtitle, 'default'); return toast('已儲存為預設字幕樣式：之後的新影片都用這組設定', 'ok'); }
       case 'pv-scene': { const sc = S.proj.scenes[S.sel]; if (sc) pvSeek(Number(sc.start || 0)); return; }
       case 'save-gloss': { await call('save_glossary', $('#gloss').value); S.glossary = $('#gloss').value; return toast('已儲存對照表', 'ok'); }
       case 'cue-replace': return cueReplace();
