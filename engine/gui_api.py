@@ -1017,8 +1017,11 @@ class Api:
         for i, th in enumerate(meta.get("thumbnails", []), 1):
             f = od / th["thumb_path"] if th.get("thumb_path") else None
             thumbs.append({"no": i, "img": file_url(f) if f and f.exists() else None, "hook": th.get("hook", ""),
-                           "error": th.get("art_error", ""), "chosen": th.get("thumb_path") == ch.get("thumb")})
-        return {"label": meta.get("series_label", ""), "thumbs": thumbs}
+                           "error": th.get("art_error", ""), "chosen": th.get("thumb_path") == ch.get("thumb"),
+                           "style": th.get("style") or None})
+        final = od / "首圖.jpg"
+        return {"label": meta.get("series_label", ""), "thumbs": thumbs,
+                "final": file_url(final) if final.exists() else None, "confirmed": meta.get("confirmed")}
 
     def _publish(self, p):
         import publish
@@ -1137,6 +1140,12 @@ class Api:
             if not p.final_video.exists():
                 raise UserError("影片還沒合成。")
             reveal_path(p.final_video)
+            return {}
+        elif what == "thumb_location" and p:
+            f = p.dir / "youtube" / "首圖.jpg"
+            if not f.exists():
+                raise UserError("還沒有選首圖。")
+            reveal_path(f)
             return {}
         elif what == "youtube" and p:
             target = p.dir / "youtube"
@@ -1748,7 +1757,7 @@ class Api:
         th = meta.get("thumbnails", [])[int(no) - 1]
         if not th.get("art_path"):
             raise UserError("這張首圖沒有畫面。")
-        tcfg = youtube.yt_cfg()["thumbnail"]
+        tcfg = youtube.thumb_style(youtube.yt_cfg()["thumbnail"], th)
         tcfg.update(overrides or {})
         main, fb, _ = youtube.load_fonts(tcfg)
         dst = od / "_preview.jpg"
@@ -1756,7 +1765,7 @@ class Api:
         return {"url": file_url(dst), "missing": "".join(sorted(set(miss)))}
 
     @_wrap
-    def youtube_relayout(self, name, hooks, label):
+    def youtube_relayout(self, name, hooks, label, style=None):
         import youtube
         p = _project(name)
         od = p.dir / "youtube"
@@ -1766,12 +1775,68 @@ class Api:
         meta["series_label"] = str(label or "").strip()
         for th, h in zip(meta["thumbnails"], hooks or []):
             th["hook"] = str(h).strip()
+            if style:
+                th["style"] = dict(style)
         missing = youtube.make_thumbnails(p, meta, youtube.yt_cfg(), quiet=True)
         common.save_json(od / "meta.json", meta)
         if meta.get("chosen"):
             i = next((k for k, t in enumerate(meta["thumbnails"], 1) if t.get("thumb_path") == meta["chosen"]["thumb"]), 1)
             youtube.choose(p, meta, i)
         return {"missing": "".join(sorted(missing)), "youtube": self._youtube(p)}
+
+    @_wrap
+    def youtube_apply_one(self, name, no, hook, label, style):
+        """只重新排版這一張首圖（文字＋樣式存在這張），其他張不動。"""
+        import youtube
+        p = _project(name)
+        od = p.dir / "youtube"
+        meta = load_json(od / "meta.json", default={})
+        if not meta.get("thumbnails"):
+            raise UserError("還沒有首圖。")
+        i = int(no)
+        th = meta["thumbnails"][i - 1]
+        if not th.get("art_path"):
+            raise UserError("這張首圖沒有畫面。")
+        th["hook"] = str(hook or "").strip()
+        th["style"] = dict(style or {})
+        meta["series_label"] = str(label or "").strip()
+        missing = youtube.compose_one(p, meta, i, youtube.yt_cfg()["thumbnail"])
+        meta.pop("confirmed", None)
+        common.save_json(od / "meta.json", meta)
+        if (meta.get("chosen") or {}).get("thumb") == th.get("thumb_path"):
+            youtube.choose(p, meta, i)
+        return {"missing": "".join(sorted(set(missing))), "youtube": self._youtube(p)}
+
+    @_wrap
+    def youtube_confirm(self, name):
+        p = _project(name)
+        od = p.dir / "youtube"
+        meta = load_json(od / "meta.json", default={})
+        if not (od / "首圖.jpg").exists():
+            raise UserError("還沒有選首圖。")
+        meta["confirmed"] = {"thumb": (meta.get("chosen") or {}).get("thumb"), "time": time.strftime("%Y-%m-%d %H:%M")}
+        common.save_json(od / "meta.json", meta)
+        return {"youtube": self._youtube(p)}
+
+    @_wrap
+    def youtube_save_as(self, name):
+        """另存首圖：選位置存一份。"""
+        if not self._window:
+            raise UserError("找不到程式視窗。")
+        import webview
+        p = _project(name)
+        src = p.dir / "youtube" / "首圖.jpg"
+        if not src.exists():
+            raise UserError("還沒有選首圖。")
+        r = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=f"{p.name}_首圖.jpg",
+                                            file_types=("JPEG 圖片 (*.jpg)",))
+        if not r:
+            return {"cancelled": True}
+        dst = Path(r[0] if isinstance(r, (list, tuple)) else r)
+        if dst.suffix.lower() not in (".jpg", ".jpeg"):
+            dst = dst.with_suffix(".jpg")
+        shutil.copy2(src, dst)
+        return {"path": str(dst)}
 
     # ----- 拖曳或選擇的檔案 -----
     @_wrap

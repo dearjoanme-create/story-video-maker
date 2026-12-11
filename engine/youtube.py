@@ -471,19 +471,34 @@ def make_thumbnails(project, meta, ycfg, quiet=False):
     main, fb, msg = load_fonts(tcfg)
     if not quiet:
         print("  " + msg if msg else f"  字體：{main.name}")
-    od = out_dir(project)
     missing_all = set()
     for i, th in enumerate(meta["thumbnails"], 1):
-        if not th.get("art_path"):
-            continue
-        dst = od / f"首圖_{i}.jpg"
-        miss = compose_thumbnail(od / th["art_path"], th.get("hook", ""), meta.get("series_label", ""),
-                                 (main, fb), tcfg, dst)
-        th["thumb_path"] = dst.name
-        missing_all.update(miss)
+        if th.get("art_path"):
+            missing_all.update(compose_one(project, meta, i, tcfg))
+    meta.pop("confirmed", None)
     if missing_all and fb and not quiet:
         print(f"  ・字型沒有這些字，已改用系統中文字型：{''.join(sorted(missing_all))}")
     return missing_all
+
+
+def thumb_style(base, th):
+    """這張首圖的文字樣式：影片設定，再蓋上這張自己存的樣式。"""
+    t = dict(base)
+    t.update({k: v for k, v in (th.get("style") or {}).items() if k in base or k == "stroke_width"})
+    return t
+
+
+def compose_one(project, meta, i, base_tcfg):
+    """重新排版第 i 張（1 起算）首圖，用它自己的樣式。"""
+    od = out_dir(project)
+    th = meta["thumbnails"][i - 1]
+    tcfg = thumb_style(base_tcfg, th)
+    main, fb, _msg = load_fonts(tcfg)
+    dst = od / f"首圖_{i}.jpg"
+    miss = compose_thumbnail(od / th["art_path"], th.get("hook", ""), meta.get("series_label", ""),
+                             (main, fb), tcfg, dst)
+    th["thumb_path"] = dst.name
+    return miss
 
 
 def run(project, open_path=None, mode=None, pick=False, variants=None):
@@ -525,6 +540,8 @@ def choose(project, meta, thumb_no, open_path=None):
     if not th.get("thumb_path"):
         th = next(t for t in meta["thumbnails"] if t.get("thumb_path"))
     shutil.copy2(od / th["thumb_path"], od / "首圖.jpg")
+    if (meta.get("confirmed") or {}).get("thumb") != th["thumb_path"]:
+        meta.pop("confirmed", None)
     meta["chosen"] = {"thumb": th["thumb_path"]}
     save_json(od / "meta.json", meta)
     project.logger().info("首圖：%s", th["thumb_path"])

@@ -108,7 +108,7 @@ async function loadStepData() {
     if (S.step === 'subs' && S.glossary == null) { S.glossary = (await call('glossary')).text; render(); }
     if (S.step === 'scenes' && !S.story && S.proj.status.story) { S.story = (await call('story', S.proj.name)).story; render(); }
     if ((S.step === 'video' || S.step === 'publish') && !S.fonts) { S.fonts = (await call('fonts')).fonts; render(); }
-    if (S.step === 'publish' && S.proj.youtube && !S.thumb) { S.thumb = (await call('thumb_settings')).thumb; S.thumbDirty = false; render(); thumbPreview(); }
+    if (S.step === 'publish' && S.proj.youtube && !S.thumb) { S.thumbBase = (await call('thumb_settings')).thumb; S.thumb = styleFor(curThumbNo()); S.thumbDirty = false; render(); thumbPreview(); }
   } catch (e) { }
 }
 
@@ -839,9 +839,10 @@ function thumbStylePanel() {
           <div class="row" style="gap:14px;align-items:flex-end">${col('label_color', '文字')}
             <div class="toggle grow" style="margin:0"><span>底框</span><input type="checkbox" data-tp="label_box" ${t.label_box !== false ? 'checked' : ''} aria-label="小字底框"></div></div>
           ${t.label_box !== false ? `<div class="row" style="gap:14px;align-items:flex-end">${col('label_box_color', '底框')}<div class="grow">${rng('label_box_opacity', '底框不透明度', 0, 100, 1, t.label_box_opacity ?? 59, '%')}</div></div>` : ''}</div>
-        <div class="row"><button type="button" class="btn ghost sm" data-act="tp-default">存成預設值</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-act="yt-relayout">套用到所有首圖</button></div>
-        <span class="help">預覽不花錢。按「套用到所有首圖」會用新樣式和上面的標語重新排版（也不花錢）。</span>
+        <div class="row" style="flex-wrap:wrap"><button type="button" class="btn" data-act="tp-default">儲存為預設樣式</button><span class="grow"></span>
+          <button type="button" class="btn" data-act="yt-relayout">套用到所有首圖</button>
+          <button type="button" class="btn primary" data-act="tp-one">套用到首圖 ${no}</button></div>
+        <span class="help">「套用到首圖 ${no}」只改這一張，其他張不動；「套用到所有首圖」3 張一起改；「儲存為預設樣式」只存設定（之後新影片都用這組字型、顏色、位置），不改任何圖。都不花錢。</span>
       </div></div></section>`;
 }
 
@@ -966,7 +967,33 @@ function pagePublish() {
       ${publishPanel()}
       <section class="panel"><div class="row"><h3>選一張首圖</h3><span class="muted sm">標語想自己換行就打「/」；改完在下面預覽，按「套用到所有首圖」（不花錢）</span></div>
         <div class="yths">${thumbs}</div></section>
+      ${finalThumbPanel()}
       ${thumbStylePanel()}</div>`;
+}
+
+function curThumbNo() {
+  const y = S.proj && S.proj.youtube; if (!y) return 1;
+  return S.thumbNo || ((y.thumbs.find(x => x.chosen) || y.thumbs.find(x => x.img) || {}).no || 1);
+}
+
+function styleFor(no) {
+  const y = S.proj && S.proj.youtube, th = y && y.thumbs.find(x => x.no === no);
+  return { ...(S.thumbBase || {}), ...((th && th.style) || {}) };
+}
+
+function finalThumbPanel() {
+  const y = S.proj.youtube;
+  if (!y || !y.final) return '';
+  const ch = y.thumbs.find(t => t.chosen), conf = y.confirmed;
+  const dirty = S.thumbDirty && ch && curThumbNo() === ch.no;
+  return `<section class="panel"><div class="row"><h3>最終首圖${ch ? `（首圖 ${ch.no}）` : ''}</h3><span class="grow"></span>
+      ${dirty ? '<span class="badge">有修改還沒套用</span>' : conf ? `<span class="badge ok">已確認 ${esc(conf.time)}</span>` : '<span class="muted sm">還沒確認</span>'}</div>
+    <div class="finalthumb"><img src="${y.final}?t=${Date.now()}" alt="最終首圖"></div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+      <button type="button" class="btn ghost sm" data-act="thumb-loc">${ICON.folder}開啟檔案位置</button>
+      <button type="button" class="btn" data-act="thumb-saveas">另存首圖…</button>
+      <button type="button" class="btn primary" data-act="thumb-confirm" ${dirty ? 'disabled' : ''}>${ICON.check}確認這張首圖</button></div>
+    <span class="help">這就是影片資料夾 youtube 裡的「首圖.jpg」，上傳 YouTube 會用這張。點上面另一張就會換成那張。</span></section>`;
 }
 
 function hookOptions() {
@@ -1103,7 +1130,9 @@ async function onClick(e) {
     if (d.useModel) { await call('use_model', d.useModel); await refreshState(); await refreshProject(); toast('已更換圖片模型，建議再生成一次樣張確認'); return render(); }
     if (d.delRef) { await call('delete_reference', d.delRef); await refreshState(); render(); return; }
     if (d.cuePlay != null) return playCue(Number(d.cuePlay));
-    if (d.tpno) { S.thumbNo = Number(d.tpno); render(); return thumbPreview(0); }
+    if (d.tpno) {
+      if (S.thumbDirty && !(await confirmDialog('目前這張的文字樣式有修改還沒套用，切換後會放棄這些修改。確定嗎？'))) return;
+      S.thumbNo = Number(d.tpno); S.thumb = styleFor(S.thumbNo); S.thumbDirty = false; render(); return thumbPreview(0); }
     if (d.del) return deleteProject(d.del);
     if (d.hookopt != null) return applyHook(Number(d.hookopt));
     if (d.pubTitle != null) { $('#pub-title').value = S.proj.publish.titles[Number(d.pubTitle)]; document.querySelectorAll('[data-pub-title]').forEach(x => x.classList.toggle('on', x === b)); return; }
@@ -1170,11 +1199,19 @@ async function onClick(e) {
       case 'cue-replace': return cueReplace();
       case 'cue-save': { await call('save_cues', S.proj.name, S.cuesEdit); S.cues = S.cuesEdit.map(q => ({ ...q })); S.cuesDirty = false; toast('已儲存字幕', 'ok'); return render(); }
       case 'yt-gen': return ytGenerate();
-      case 'tp-default': { await call('save_settings', 'thumbnail', S.thumb, 'default'); return toast('已存成之後新影片的預設首圖樣式', 'ok'); }
-      case 'yt-relayout': { if (S.thumb) await call('save_settings', 'thumbnail', S.thumb); S.thumbDirty = false; S.thumbLabel = null;
+      case 'tp-default': { await call('save_settings', 'thumbnail', S.thumb, 'default'); await call('save_settings', 'thumbnail', S.thumb);
+        S.thumbBase = { ...S.thumb }; return toast('已儲存為預設樣式：之後新影片的首圖都用這組設定（圖沒有改動）', 'ok'); }
+      case 'tp-one': { const no = curThumbNo(), el = document.querySelector(`[data-hook="${no}"]`);
+        b.disabled = true; const r = await call('youtube_apply_one', S.proj.name, no, el ? el.value : '', $('#yt-label').value, S.thumb);
+        S.thumbDirty = false; S.thumbLabel = null; await refreshProject();
+        toast(`已套用到首圖 ${no}` + (r.missing ? `（手寫字體沒有這些字，已用正黑體補：${r.missing}）` : ''), 'ok'); render(); return thumbPreview(0); }
+      case 'yt-relayout': { if (S.thumb) { await call('save_settings', 'thumbnail', S.thumb); S.thumbBase = { ...S.thumb }; } S.thumbDirty = false; S.thumbLabel = null;
         const hooks = S.proj.youtube.thumbs.map(t => { const el = document.querySelector(`[data-hook="${t.no}"]`); return el ? el.value : t.hook; });
-        b.disabled = true; const r = await call('youtube_relayout', S.proj.name, hooks, $('#yt-label').value); await refreshProject();
-        toast('已套用文字' + (r.missing ? `（手寫字體沒有這些字，已用正黑體補：${r.missing}）` : ''), 'ok'); return render(); }
+        b.disabled = true; const r = await call('youtube_relayout', S.proj.name, hooks, $('#yt-label').value, S.thumb); await refreshProject();
+        toast('已套用到所有首圖' + (r.missing ? `（手寫字體沒有這些字，已用正黑體補：${r.missing}）` : ''), 'ok'); render(); return thumbPreview(0); }
+      case 'thumb-confirm': { await call('youtube_confirm', S.proj.name); await refreshProject(); toast('已確認首圖', 'ok'); return render(); }
+      case 'thumb-saveas': { const r = await call('youtube_save_as', S.proj.name); if (r.path) toast('已另存：' + r.path, 'ok'); return; }
+      case 'thumb-loc': return call('open', 'thumb_location', S.proj.name);
     }
   } catch (err) { /* 已顯示錯誤提示 */ }
 }

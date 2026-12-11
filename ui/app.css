@@ -321,3 +321,5 @@ button.opt.on{border-color:var(--accent);background:var(--gold-bg)}
 .pdel{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:8px;border:1px solid var(--line2);background:rgba(15,18,34,.85);color:var(--ink);font-size:12px;cursor:pointer;opacity:0;transition:opacity .15s}
 .pwrap:hover .pdel,.pdel:focus-visible{opacity:1}
 .pdel:hover{border-color:var(--bad,#e5484d);color:#ffb4b4}
+.finalthumb{margin:10px 0;border-radius:12px;overflow:hidden;border:1px solid var(--line);max-width:640px}
+.finalthumb img{display:block;width:100%;height:auto}
