@@ -1,16 +1,16 @@
-"""上架資料：AI 依稿件想 5 個標題、說明欄、標籤，章節時間自動接在說明欄後面。
+"""上架資料：AI 依稿件想 6 個標題、6 組首圖大字、說明欄、標籤，章節時間自動接在說明欄後面。
 
 結果存在影片資料夾 youtube\\publish.json：
 {"titles": [...], "description": "...", "tags": [...], "chapters": [...],
  "final": {"title": "...", "description": "...", "tags": [...]}}   ← 你在審核畫面選好、改好的版本
-首圖（5 張，不同大字）由 youtube.py 產生。
+首圖（3 張畫面）由 youtube.py 產生，大字可以從 hooks 挑一個換上去。
 """
-import json
 import time
 
 from common import UserError, app_settings, load_json, save_json
 
-N_TITLES = 5
+N_TITLES = 6
+N_HOOKS = 6
 
 PROMPT = """你是 YouTube 知識頻道的上架編輯。以下是一支{kind}影片的完整旁白稿（繁體中文），請幫它準備上架資料。
 
@@ -22,13 +22,17 @@ PROMPT = """你是 YouTube 知識頻道的上架編輯。以下是一支{kind}�
 
 請輸出 JSON：
 {{"titles": ["標題1", ...剛好 {n} 個],
+  "hooks": ["首圖大字1", ...剛好 {n} 個],
   "description": "說明欄（繁體中文，3–6 句：開頭一句點出影片最有趣的問題，接著說這支影片會帶觀眾知道什麼；不要列章節、不要放網址、不要放 hashtag）",
   "hashtags": ["#標籤", ...3 個],
   "tags": ["關鍵字", ...15–25 個，中文為主，可以有少數英文]}}
 標題規則：
 - {n} 個標題角度要明顯不同（例如：提問型、反差型、數字型、故事型、結論型）
 - 每個 15–32 個字，口語、讓人好奇想點，但不能誇大不實、不用「震驚」「必看」這類字，不堆驚嘆號
-- 內容要忠於旁白稿，不要編造稿子沒有的事實或數字"""
+- 內容要忠於旁白稿，不要編造稿子沒有的事實或數字
+首圖大字（印在縮圖上的字）規則：
+- {n} 個角度不同，每個 4–12 個字，一眼看懂、有反差或懸念（例如「最貴的地產？」「免費到天價」）
+- 可以用「/」表示換行，最多兩行；不要跟標題一模一樣"""
 
 
 def path(project):
@@ -78,10 +82,11 @@ def generate(project):
     titles = [str(t).strip() for t in (r.get("titles") or []) if str(t).strip()][:N_TITLES]
     if not titles:
         raise UserError("AI 回傳的內容不完整，請再執行一次。")
+    hooks = [str(t).strip() for t in (r.get("hooks") or []) if str(t).strip()][:N_HOOKS]
     tags = [str(t).strip().lstrip("#") for t in (r.get("tags") or []) if str(t).strip()]
     hashtags = [str(t).strip() for t in (r.get("hashtags") or []) if str(t).strip()][:3]
     desc = full_description(str(r.get("description", "")), chapters, hashtags)
-    data = {"titles": titles, "description": desc, "tags": tags, "chapters": chapters,
+    data = {"titles": titles, "hooks": hooks, "description": desc, "tags": tags, "chapters": chapters,
             "final": {"title": titles[0], "description": desc, "tags": tags}}
     old = load(project)
     if old.get("final", {}).get("edited"):
@@ -91,7 +96,7 @@ def generate(project):
     man.setdefault("llm_usage", []).append({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "model": cfg["model"],
                                             "kind": "上架文案", **usage})
     save_json(project.manifest, man)
-    print(f"  ✔ 標題 {len(titles)} 個、標籤 {len(tags)} 個" + (f"、章節 {len(chapters)} 個" if chapters else ""))
+    print(f"  ✔ 標題 {len(titles)} 個、首圖大字 {len(hooks)} 個、標籤 {len(tags)} 個" + (f"、章節 {len(chapters)} 個" if chapters else ""))
     return data
 
 

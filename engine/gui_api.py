@@ -1323,7 +1323,7 @@ class Api:
         raise UserError("不認識的動作。")
 
     def _dub(self, p, samples=False):
-        """貼稿配音：Kaggle 配音 → 匯入音檔與字幕 → 場景 → 內容設定 → 標題／說明欄／標籤 → 5 張首圖（→ 樣張）。"""
+        """貼稿配音：Kaggle 配音 → 匯入音檔與字幕 → 場景 → 內容設定 → 標題／首圖大字／說明欄／標籤 → 3 張首圖（→ 樣張）。"""
         import kaggle_tts
         import publish
         import srtimport
@@ -1343,9 +1343,9 @@ class Api:
             story_mod.generate(p)
         print("\n【4/5】標題、說明欄、標籤")
         publish.generate(p)
-        print("\n【5/5】首圖（5 張）")
+        print("\n【5/5】首圖（3 張）")
         try:
-            youtube.run(p, None, mode="all", variants=5)
+            youtube.run(p, None, mode="all", variants=3)
         except UserError as e:
             print(f"  ⚠ 首圖沒有完成：{e}（可以之後在「⑥ 上架」重新產生）")
         if samples:

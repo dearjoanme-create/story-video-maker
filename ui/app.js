@@ -864,7 +864,7 @@ function publishPanel() {
   const pb = S.proj.publish;
   if (!pb) return `<section class="panel"><div class="row"><h3>標題與說明欄</h3><span class="grow"></span>
       <button type="button" class="btn primary sm" data-act="pub-gen" ${busy() ? 'disabled' : ''}>AI 寫標題與說明欄</button></div>
-      <span class="help">AI 依稿件（或字幕）寫 5 個標題、說明欄（自動接上章節時間）和標籤。只用文字模型，幾乎不花錢。</span></section>`;
+      <span class="help">AI 依稿件（或字幕）寫 6 個標題、6 組首圖大字、說明欄（內文＋章節時間＋hashtag）和標籤。只用文字模型，幾乎不花錢。</span></section>`;
   const f = pb.final || {};
   const titles = pb.titles.map((t, i) => `<button type="button" class="opt ${t === f.title ? 'on' : ''}" data-pub-title="${i}"><span class="badge">${i + 1}</span><span>${esc(t)}</span></button>`).join('');
   return `<section class="panel"><div class="row"><h3>標題（${pb.titles.length} 個選項）</h3><span class="muted sm">點一個帶到下面，也可以直接改</span><span class="grow"></span>
@@ -948,10 +948,10 @@ async function ytAuthDialog() {
 
 function pagePublish() {
   const p = S.proj, y = p.youtube;
-  const n = y ? y.thumbs.length : 5;
-  const gen = `<button type="button" class="btn ${y ? '' : 'primary'}" data-act="${y ? 'yt-gen' : 'yt-gen5'}" ${busy() ? 'disabled' : ''}>${y ? '重新產生首圖畫面' : '產生 5 張首圖'}</button>`;
+  const n = y ? y.thumbs.length : 3;
+  const gen = `<button type="button" class="btn ${y ? '' : 'primary'}" data-act="${y ? 'yt-gen' : 'yt-gen5'}" ${busy() ? 'disabled' : ''}>${y ? '重新產生首圖畫面' : '產生 3 張首圖'}</button>`;
   if (!y) return pageHead(6, '上架', '挑標題、確認說明欄與標籤，再選一張首圖。', gen) + `<div class="col">${publishPanel()}
-    <div class="empty-card"><strong>還沒有首圖</strong><span class="muted">會生成 5 張首圖畫面（花 5 張圖的生圖費用），每張寫上不同的大字。</span>${gen}</div></div>`;
+    <div class="empty-card"><strong>還沒有首圖</strong><span class="muted">會生成 3 張首圖畫面（花 3 張圖的生圖費用），再從下面的大字選項挑一個放上去。</span>${gen}</div></div>`;
   const thumbs = y.thumbs.map(t => `<div class="yth ${t.chosen ? 'on' : ''}">
       ${t.img ? `<button type="button" class="im" style="background-image:url('${t.img}')" data-yt-thumb="${t.no}" aria-label="選擇首圖 ${t.no}"></button>` : `<div class="im"><span class="fail"><span>${esc(t.error || '生成失敗')}</span></span></div>`}
       <div class="row"><span class="badge ${t.chosen ? 'ok' : ''}">${t.chosen ? '已選擇' : '首圖 ' + t.no}</span><input type="text" class="inp grow" data-hook="${t.no}" value="${esc(t.hook)}" aria-label="首圖 ${t.no} 標語"></div></div>`).join('');
@@ -960,8 +960,28 @@ function pagePublish() {
     `<div class="col">
       ${publishPanel()}
       <section class="panel"><div class="row"><h3>選一張首圖</h3><span class="muted sm">標語想自己換行就打「/」；改完在下面預覽，按「套用到所有首圖」（不花錢）</span></div>
-        <div class="yths">${thumbs}</div></section>
+        <div class="yths">${thumbs}</div>${hookOptions()}</section>
       ${thumbStylePanel()}</div>`;
+}
+
+function hookOptions() {
+  const hs = (S.proj.publish && S.proj.publish.hooks) || [];
+  if (!hs.length) return '';
+  const y = S.proj.youtube, cur = y && (y.thumbs.find(t => t.chosen) || {}).hook;
+  return `<div class="row" style="margin-top:12px"><h3 style="margin:0">圖上的字（${hs.length} 個選項）</h3><span class="muted sm">點一個，換到「已選擇」的那張首圖上（不花錢）</span></div>
+    <div class="hookopts">${hs.map((h, i) => `<button type="button" class="opt ${h === cur ? 'on' : ''}" data-hookopt="${i}"><span class="badge">${i + 1}</span><span>${esc(h)}</span></button>`).join('')}</div>`;
+}
+
+async function applyHook(i) {
+  const y = S.proj.youtube, h = S.proj.publish.hooks[i];
+  if (!y) return;
+  const ch = y.thumbs.find(t => t.chosen) || y.thumbs.find(t => t.img);
+  if (!ch) return toast('先選一張首圖', 'err');
+  const hooks = y.thumbs.map(t => { if (t.no === ch.no) return h; const el = document.querySelector(`[data-hook="${t.no}"]`); return el ? el.value : t.hook; });
+  try {
+    const r = await call('youtube_relayout', S.proj.name, hooks, $('#yt-label') ? $('#yt-label').value : y.label);
+    await refreshProject(); toast(`已換上「${h.replace(/\//g, ' ')}」` + (r.missing ? `（手寫字體沒有這些字，已用正黑體補：${r.missing}）` : ''), 'ok'); render();
+  } catch (e) { }
 }
 
 async function publishSave() {
@@ -980,7 +1000,7 @@ function dubPanel(d) {
     <p class="muted" style="margin:0">稿件 ${d.chars} 字，預計 Kaggle 約 ${d.minutes} 分鐘。【】標題不念，只記成章節：</p>${chap}
     <div class="row" style="margin-top:10px"><button type="button" class="btn primary" data-act="dub-run" ${busy() ? 'disabled' : ''}>${d.pending ? '取回配音結果' : '開始 AI 配音'}</button>
       <button type="button" class="btn ghost sm" data-act="import-audio">改用自己的音檔</button></div>
-    <span class="help">完成後會自動匯入音檔與字幕、切分場景，寫好標題／說明欄／標籤並產生 5 張首圖，然後跳到「⑥ 上架」讓你審核。</span></section>`;
+    <span class="help">完成後會自動匯入音檔與字幕、切分場景，寫好 6 個標題、6 組首圖大字、說明欄、標籤並產生 3 張首圖，然後跳到「⑥ 上架」讓你審核。</span></section>`;
 }
 
 /* 貼稿配音：先確認設定，再開新影片視窗 */
@@ -1069,6 +1089,7 @@ async function onClick(e) {
     if (d.delRef) { await call('delete_reference', d.delRef); await refreshState(); render(); return; }
     if (d.cuePlay != null) return playCue(Number(d.cuePlay));
     if (d.tpno) { S.thumbNo = Number(d.tpno); render(); return thumbPreview(0); }
+    if (d.hookopt != null) return applyHook(Number(d.hookopt));
     if (d.pubTitle != null) { $('#pub-title').value = S.proj.publish.titles[Number(d.pubTitle)]; document.querySelectorAll('[data-pub-title]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (d.ytThumb) { await call('youtube_pick', S.proj.name, Number(d.ytThumb)); await refreshProject(); toast('已選擇首圖'); return render(); }
     if (d.copy != null) return copyText(d.copy);
@@ -1089,7 +1110,7 @@ async function onClick(e) {
       case 'pub-copy-title': return copyText($('#pub-title').value);
       case 'pub-copy-desc': return copyText($('#pub-desc').value);
       case 'pub-copy-tags': return copyText($('#pub-tags').value);
-      case 'yt-gen5': return startRun('youtube', { mode: 'all', variants: 5 });
+      case 'yt-gen5': return startRun('youtube', { mode: 'all', variants: 3 });
       case 'import-audio': return importAudio();
       case 'import-srt': return importSrt();
       case 'style-from-image': { const r = await call('pick_file', 'image'); if (r.path) await styleFromImage(r.path); return; }
@@ -1490,7 +1511,7 @@ async function newVideoDialog(audio, dub) {
     <div class="toggle" style="margin:0"><span>字幕燒進影片</span><input type="checkbox" id="nv-burn" ${d.burn ? 'checked' : ''} aria-label="字幕燒進影片"></div>
     <label class="row sm"><input type="checkbox" id="nv-default"> 把這些設定存成之後新影片的預設值</label>
     ${dub ? `<div class="toggle" style="margin:0"><span>上架資料做完後，接著寫畫面描述、跑到樣張</span><input type="checkbox" id="nv-dub-samples" aria-label="接著跑到樣張"></div>
-    <div class="row"><span class="help grow">按「開始 AI 配音」後會送到 Kaggle 配音，完成後自動匯入字幕、切場景，寫好 5 個標題、說明欄（含章節時間）、標籤和 5 張首圖，再跳到「⑥ 上架」讓你審核。可以先去忙別的。</span></div>
+    <div class="row"><span class="help grow">按「開始 AI 配音」後會送到 Kaggle 配音，完成後自動匯入字幕、切場景，寫好 6 個標題、6 組首圖大字、說明欄（內文＋章節＋hashtag）、標籤和 3 張首圖，再跳到「⑥ 上架」讓你審核。可以先去忙別的。</span></div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="nv-x">取消</button><button type="button" class="btn primary" id="nv-dub">開始 AI 配音</button></div>`
     : `<div class="row"><span class="help grow">「自動跑到樣張」會依序完成字幕、切分場景、畫面描述、樣張（沒超過預算就不再詢問），你可以先去忙別的。</span></div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="nv-x">取消</button>

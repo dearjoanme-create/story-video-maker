@@ -315,3 +315,4 @@ button.opt.on{border-color:var(--accent);background:var(--gold-bg)}
 .okbar{padding:10px 14px;border-radius:10px;border:1px solid var(--ok);background:var(--okbg);color:var(--ink);line-height:1.6}
 .warn{color:var(--warn)}
 .field input[type=datetime-local]{color-scheme:dark}
+.hookopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
