@@ -323,3 +323,10 @@ button.opt.on{border-color:var(--accent);background:var(--gold-bg)}
 .pdel:hover{border-color:var(--bad,#e5484d);color:#ffb4b4}
 .finalthumb{margin:10px 0;border-radius:12px;overflow:hidden;border:1px solid var(--line);max-width:640px}
 .finalthumb img{display:block;width:100%;height:auto}
+.bigtabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.bigtabs button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 18px;border-radius:14px;border:2px solid var(--line);background:var(--panel,#171a29);color:var(--muted);cursor:pointer;text-align:left}
+.bigtabs button strong{font-size:18px;color:var(--ink)}
+.bigtabs button span{font-size:13px}
+.bigtabs button:hover{border-color:var(--line2)}
+.bigtabs button.on{border-color:var(--accent);background:var(--gold-bg);color:var(--ink)}
+.bigtabs button.on strong{color:var(--accent)}

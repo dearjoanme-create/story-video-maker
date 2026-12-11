@@ -4,7 +4,7 @@
 'use strict';
 
 const S = { st: null, projects: [], proj: null, cues: [], cuesEdit: null, cuesDirty: false, est: null, fonts: null,
-            view: 'home', step: 'voice', imgMode: 'samples', vidTab: 'fx', boardTodo: false, pv: { t: 0, playing: false }, sel: 0, picked: new Set(),
+            view: 'home', step: 'voice', imgMode: null, vidTab: 'fx', boardTodo: false, pv: { t: 0, playing: false }, sel: 0, picked: new Set(),
             job: null, jobSince: 0, jobRev: -1, lastPrompt: 0, poll: null, menu: false, logLines: [], logFrom: 0,
             dropZone: null, wave: null, story: null, cueFind: '', glossary: null };
 
@@ -78,7 +78,7 @@ async function refreshProject(full = false) {
   S.proj = await call('project', S.proj.name);
   if (full) {
     try { S.cues = (await call('cues', S.proj.name)).cues; } catch (e) { S.cues = []; }
-    S.cuesEdit = null; S.cuesDirty = false; S.story = null; S.wave = null; S.music = null; S.thumb = null; S.thumbLabel = null;
+    S.imgMode = null; S.boardTodo = false; S.cuesEdit = null; S.cuesDirty = false; S.story = null; S.wave = null; S.music = null; S.thumb = null; S.thumbLabel = null;
   }
   await refreshEstimate();
 }
@@ -97,6 +97,7 @@ async function go(view, name, step) {
 async function setStep(k) {
   if (S.cuesDirty && S.step === 'subs' && k !== 'subs' && !(await confirmDialog('字幕有修改還沒儲存，要放棄這些修改嗎？'))) return;
   if (k !== 'subs') { S.cuesEdit = null; S.cuesDirty = false; }
+  if (k === 'images' && S.step !== 'images') { S.imgMode = null; S.boardTodo = false; }
   S.step = k; S.menu = false; render(); loadStepData();
   const pg = $('.page'); if (pg) pg.scrollTop = 0;
 }
@@ -426,11 +427,24 @@ function staleBanner() {
     <button type="button" class="btn primary" data-act="regen-stale">重生這 ${st.length} 張</button></div>`;
 }
 
+/* 樣張還沒完成 → 樣張審核；樣張確認過（或已在生成全部／都完成）→ 分鏡牆。自己切換過就照自己選的。 */
+function imgMode() {
+  if (S.imgMode) return S.imgMode;
+  const p = S.proj, s = p.status;
+  const done = p.samples.approved || p.batch_pending || s.images_running || (s.scenes && s.images_have >= s.scenes);
+  return done ? 'board' : 'samples';
+}
+
+function batchBanner() {
+  const p = S.proj;
+  if (!p.batch_pending) return '';
+  return `<div class="next"><div class="grow"><strong>批次生成進行中（${p.batch_pending} 批）</strong><p>Google 通常幾十分鐘到幾小時完成（最長 24 小時）。可以關掉工具，之後回來按「取回批次結果」。</p></div>
+      <button type="button" class="btn primary" data-run="fetch" ${busy() ? 'disabled' : ''}>取回批次結果</button></div>`;
+}
+
 function samplesMain() {
   const p = S.proj, s = p.status, e = S.est || {}, sm = p.samples, byId = Object.fromEntries(p.scenes.map(x => [x.id, x]));
-  let out = staleBanner();
-  if (p.batch_pending) out += `<div class="next"><div class="grow"><strong>批次生成進行中</strong><p>Google 通常幾十分鐘到幾小時完成（最長 24 小時）。可以關掉工具，之後回來按「取回批次結果」。</p></div>
-      <button type="button" class="btn primary" data-run="fetch" ${busy() ? 'disabled' : ''}>取回批次結果</button></div>`;
+  let out = staleBanner() + batchBanner();
   if (s.prompts_missing && !s.images_done) return out + `<div class="empty-card">還有 ${s.prompts_missing} 個場景沒有畫面描述。<button type="button" class="btn" data-step="scenes">到 ③ 場景</button></div>`;
   const remaining = e.count, cost = e.total_text;
   if (!sm.ids.length) {
@@ -486,7 +500,7 @@ function boardMain() {
   const n = S.picked.size;
   const todo = x => !x.own && (!x.img || x.stale || x.status === '失敗');
   const list = S.boardTodo ? p.scenes.filter(todo) : p.scenes;
-  return staleBanner() + `<div class="toolbar"><div class="seg" role="group" aria-label="篩選"><button type="button" class="${S.boardTodo ? '' : 'on'}" data-todo="0">全部 ${p.scenes.length}</button>
+  return staleBanner() + batchBanner() + `<div class="toolbar"><div class="seg" role="group" aria-label="篩選"><button type="button" class="${S.boardTodo ? '' : 'on'}" data-todo="0">全部 ${p.scenes.length}</button>
       <button type="button" class="${S.boardTodo ? 'on' : ''}" data-todo="1">需要處理 ${p.scenes.filter(todo).length}</button></div>
       <span class="muted sm">可以把自己的圖片拖到卡片上換圖</span><span class="grow"></span>
       <button type="button" class="btn sm" data-act="pick-all">${n === p.scenes.length ? '取消全選' : '全選'}</button>
@@ -511,11 +525,13 @@ function pageImages() {
   const p = S.proj, s = p.status;
   if (!p.scenes.length) return pageHead(4, '圖片', '選畫風與圖片模型，先看樣張再生成全部。') + `<div class="cols"><div class="rcol left">${imgSide()}</div>
     <div class="lcol wide"><div class="empty-card">請先完成「③ 場景」。<button type="button" class="btn" data-step="scenes">到 ③ 場景</button></div></div></div>`;
-  const seg = `<div class="seg" role="group" aria-label="檢視"><button type="button" class="${S.imgMode === 'samples' ? 'on' : ''}" data-imgmode="samples">樣張審核</button>
-    <button type="button" class="${S.imgMode === 'board' ? 'on' : ''}" data-imgmode="board">分鏡牆</button></div>`;
+  const m = imgMode(), sm = p.samples;
+  const tabs = `<div class="bigtabs" role="tablist" aria-label="檢視">
+    <button type="button" role="tab" aria-selected="${m === 'samples'}" class="${m === 'samples' ? 'on' : ''}" data-imgmode="samples"><strong>樣張審核</strong><span>${sm.approved ? '已確認畫風' : sm.ids.length ? `${sm.ids.length} 張樣張，先確認畫風` : '先生成幾張確認畫風'}</span></button>
+    <button type="button" role="tab" aria-selected="${m === 'board'}" class="${m === 'board' ? 'on' : ''}" data-imgmode="board"><strong>分鏡牆</strong><span>${s.images_have} / ${s.scenes} 張，逐張檢查與重生${p.batch_pending ? ' · 批次生成中' : ''}</span></button></div>`;
   return pageHead(4, '圖片', `圖片 ${s.images_have} / ${s.scenes}${s.stale && s.stale.length ? `（其中 ${s.stale.length} 張描述已修改）` : ''}${s.images_running ? '（批次生成中）' : ''}。先看樣張確認畫風，再生成全部。`,
-      `${seg}<button type="button" class="btn ghost sm" data-act="open-images">${ICON.folder}圖片資料夾</button>`) +
-    `<div class="cols"><div class="rcol left">${imgSide()}</div><div class="lcol wide col">${S.imgMode === 'board' ? boardMain() : samplesMain()}</div></div>` + nextFoot('images');
+      `<button type="button" class="btn ghost sm" data-act="open-images">${ICON.folder}圖片資料夾</button>`) +
+    `<div class="cols"><div class="rcol left">${imgSide()}</div><div class="lcol wide col">${tabs}${m === 'board' ? boardMain() : samplesMain()}</div></div>` + nextFoot('images');
 }
 
 /* ⑤ 影片 */
