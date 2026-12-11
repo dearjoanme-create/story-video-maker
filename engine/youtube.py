@@ -428,12 +428,14 @@ def make_thumbnails(project, meta, ycfg, quiet=False):
     return missing_all
 
 
-def run(project, open_path=None, mode=None, pick=False):
+def run(project, open_path=None, mode=None, pick=False, variants=None):
     """產生首圖。mode="all"：重新構思並生成畫面（花生圖費用）；"relayout"：只重新排版文字（不花錢）。"""
     log = project.logger()
     if not project.scenes_json.exists():
         raise UserError("還沒有場景清單，請先完成前面的步驟。")
     ycfg = yt_cfg()
+    if variants:
+        ycfg["thumbnail"]["variants"] = max(1, min(6, int(variants)))
     od = out_dir(project)
     meta_path = od / "meta.json"
     meta = load_json(meta_path, default={}) if meta_path.exists() else {}

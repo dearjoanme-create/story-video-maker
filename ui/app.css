@@ -130,7 +130,7 @@ details.adv summary{cursor:pointer;color:var(--muted);font-size:12px;padding:4px
 .tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .field>label,.field>.lab{font-weight:500}
-.field input[type=text],.field input[type=password],.field input[type=number],.field select,.field textarea{
+.field input[type=text],.field input[type=password],.field input[type=number],.field input[type=datetime-local],.field select,.field textarea{
   min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);width:100%}
 .field textarea{min-height:80px;resize:vertical}
 .field input[type=range]{width:100%;accent-color:var(--accent)}
@@ -247,7 +247,7 @@ textarea.inp{resize:vertical;min-height:62px;line-height:1.5}
 .fail{display:flex;flex-direction:column;gap:6px;padding:14px;text-align:center;color:var(--warn);font-size:12px;line-height:1.5;cursor:default}
 .smp .bd{padding:10px;display:flex;flex-direction:column;gap:8px}
 .smp textarea{font-size:12px}
-.approve{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;background:var(--gold-bg);border:1px solid #3A3220;position:sticky;bottom:0}
+.approve{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;background:var(--panel,#1a1d2b);border:1px solid #3A3220;margin-top:14px}
 .cmp{display:flex;flex-direction:column;gap:8px;padding-top:6px}
 .cmprow{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 .cmprow .im{border-radius:10px}
@@ -309,3 +309,9 @@ textarea.inp{resize:vertical;min-height:62px;line-height:1.5}
 
 .licbar{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;background:rgba(232,169,59,.14);border:1px solid rgba(232,169,59,.45);font-size:14px}
 .licfeat{margin:4px 0 4px 18px;padding:0;line-height:1.75;font-size:14px}
+button.opt{width:100%;background:transparent;text-align:left;color:var(--ink)}
+button.opt:hover{border-color:var(--line2)}
+button.opt.on{border-color:var(--accent);background:var(--gold-bg)}
+.okbar{padding:10px 14px;border-radius:10px;border:1px solid var(--ok);background:var(--okbg);color:var(--ink);line-height:1.6}
+.warn{color:var(--warn)}
+.field input[type=datetime-local]{color-scheme:dark}

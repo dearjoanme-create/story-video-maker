@@ -1,5 +1,5 @@
 /* Story Video Maker 介面
- * 首頁（拖入旁白 → 新影片設定）→ 影片頁：上方步驟列 ① 旁白 ② 字幕 ③ 場景 ④ 圖片 ⑤ 影片 ⑥ 首圖，
+ * 首頁（拖入旁白，或貼上稿件 AI 配音 → 新影片設定）→ 影片頁：上方步驟列 ① 旁白 ② 字幕 ③ 場景 ④ 圖片 ⑤ 影片 ⑥ 上架，
  * 每一步的工具都直接放在該頁上。後端方法都在 engine/gui_api.py 的 Api 類別。所有上傳檔案的地方都可以直接拖曳。 */
 'use strict';
 
@@ -52,14 +52,14 @@ const ICON = {
 const logo = (h = 30) => `<img src="icon.png" alt="" width="${h}" height="${h}" style="display:block">`;
 
 /* ---------- 步驟 ---------- */
-const STEPS = [['voice', '旁白'], ['subs', '字幕'], ['scenes', '場景'], ['images', '圖片'], ['video', '影片'], ['publish', '首圖']];
+const STEPS = [['voice', '旁白'], ['subs', '字幕'], ['scenes', '場景'], ['images', '圖片'], ['video', '影片'], ['publish', '上架']];
 const STEP_OF_NEXT = { import_audio: 'voice', transcribe: 'subs', scenes: 'scenes', describe: 'scenes', samples: 'images',
   images: 'images', fetch: 'images', compose: 'video', youtube: 'publish', done: 'publish' };
 
 function stepDone(k) {
   const s = S.proj.status;
   return { voice: !!s.audio, subs: s.srt, scenes: s.scenes > 0 && !s.prompts_missing,
-    images: s.scenes > 0 && s.images_have >= s.scenes, video: s.video, publish: s.youtube }[k];
+    images: s.scenes > 0 && s.images_have >= s.scenes, video: s.video, publish: s.youtube || !!(S.proj.publish && S.proj.publish.final && S.proj.publish.final.edited) }[k];
 }
 
 /* ---------- 啟動 ---------- */
@@ -174,12 +174,13 @@ function homeView() {
         ${ICON.upload}
         <h1>把旁白或 Podcast 音檔拖到這裡</h1>
         <p class="muted" style="margin:0">WAV、MP3、M4A。放進來後會先問你內容類型、插畫風格、圖片模型與預算，再開始製作。</p>
-        <div class="row" style="justify-content:center"><button type="button" class="btn primary" data-act="new-project">選擇旁白音檔</button></div>
+        <div class="row" style="justify-content:center"><button type="button" class="btn primary" data-act="new-project">選擇旁白音檔</button>
+          <button type="button" class="btn" data-act="new-dub">${ICON.wand}貼上稿件 AI 配音</button></div>
       </div>
       <div class="side">
         <h3>六個步驟</h3>
         ${STEPS.map(([k, l], i) => `<div class="step-i"><b>${i + 1}</b><span>${l}${{ voice: '：匯入、整理錄音', subs: '：語音辨識或匯入 SRT', scenes: '：切分場景、寫畫面描述',
-          images: '：樣張確認畫風 → 生成全部', video: '：字幕、配樂、合成', publish: '：YouTube 首圖（選用）' }[k]}</span></div>`).join('')}
+          images: '：樣張確認畫風 → 生成全部', video: '：字幕、配樂、合成', publish: '：標題、說明欄、首圖' }[k]}</span></div>`).join('')}
         ${(st.providers || []).some(p => p.id === 'gemini' && p.key_set) ? '' : `<button type="button" class="btn primary" data-act="settings">先設定 Gemini API 金鑰</button>`}
       </div>
     </section>
@@ -253,6 +254,7 @@ function pageVoice() {
       <div class="wave" id="wave" aria-label="音檔波形，點一下跳到該位置">${S.wave ? '' : '<span class="muted sm">讀取波形中…</span>'}<span class="playhead" id="playhead"></span></div>
       <audio id="aud" src="${p.audio_url || ''}" controls preload="metadata" style="width:100%"></audio>
       <span class="help">也可以直接把新的音檔拖到這裡更換。更換後需要重新產生字幕與場景（舊檔會保存在 history）。</span></section>`
+    : p.dub ? dubPanel(p.dub)
     : `<section class="drop big" data-drop="audio">${ICON.upload}<h2>把旁白音檔拖到這裡</h2><p class="muted" style="margin:0">WAV、MP3、M4A</p>
         <button type="button" class="btn primary" data-act="import-audio">選擇音檔</button></section>`;
   const right = `<section class="panel"><h3>整理音檔</h3><span class="help">自己錄的旁白可以先整理；AI 配音或已經後製好的音檔（例如 Podcast 成品）通常不需要。</span>
@@ -637,7 +639,7 @@ function pageVideo() {
   const p = S.proj, s = p.status, sc = p.scenes[S.sel];
   const ratio = S.st.video.aspect === '9:16' ? 'r916' : S.st.video.aspect === '1:1' ? 'r11' : '';
   const ready = s.scenes && s.images_have >= s.scenes;
-  const actions = `${p.video ? `<button type="button" class="btn" data-act="open-video">${ICON.play}播放完成的影片</button><button type="button" class="btn" data-act="export">${ICON.folder}匯出到…</button>` : ''}
+  const actions = `${p.video ? `<button type="button" class="btn" data-act="open-video">${ICON.play}播放完成的影片</button><button type="button" class="btn" data-act="video-loc">${ICON.folder}開啟檔案位置</button><button type="button" class="btn" data-act="export">匯出到…</button>` : ''}
     <button type="button" class="btn primary" data-run="compose" ${busy() || !s.scenes ? 'disabled' : ''}>${p.video ? '重新合成' : '合成影片'}</button>`;
   const dur = s.duration || (p.scenes.length ? Number(p.scenes[p.scenes.length - 1].end || 0) : 0);
   const prev = p.scenes.length ? `<div class="preview pv ${ratio}" id="pv">
@@ -857,21 +859,170 @@ function thumbPreview(delay = 250) {
   }, delay);
 }
 
-/* ⑥ 首圖 */
+/* ⑥ 上架：標題、說明欄、標籤、首圖 */
+function publishPanel() {
+  const pb = S.proj.publish;
+  if (!pb) return `<section class="panel"><div class="row"><h3>標題與說明欄</h3><span class="grow"></span>
+      <button type="button" class="btn primary sm" data-act="pub-gen" ${busy() ? 'disabled' : ''}>AI 寫標題與說明欄</button></div>
+      <span class="help">AI 依稿件（或字幕）寫 5 個標題、說明欄（自動接上章節時間）和標籤。只用文字模型，幾乎不花錢。</span></section>`;
+  const f = pb.final || {};
+  const titles = pb.titles.map((t, i) => `<button type="button" class="opt ${t === f.title ? 'on' : ''}" data-pub-title="${i}"><span class="badge">${i + 1}</span><span>${esc(t)}</span></button>`).join('');
+  return `<section class="panel"><div class="row"><h3>標題（${pb.titles.length} 個選項）</h3><span class="muted sm">點一個帶到下面，也可以直接改</span><span class="grow"></span>
+      <button type="button" class="btn ghost sm" data-act="pub-gen" ${busy() ? 'disabled' : ''}>重新產生</button></div>
+      <div class="col" style="gap:6px">${titles}</div>
+      <div class="field"><label for="pub-title">上架標題</label><div class="row"><input type="text" id="pub-title" class="inp grow" maxlength="100" value="${esc(f.title || '')}">
+        <button type="button" class="btn ghost sm" data-act="pub-copy-title">${ICON.copy}複製</button></div></div>
+      <div class="field"><label for="pub-desc">說明欄${pb.chapters && pb.chapters.length ? `（已接上 ${pb.chapters.length} 個章節時間）` : ''}</label>
+        <textarea id="pub-desc" class="inp" rows="12">${esc(f.description || '')}</textarea>
+        <div class="row"><span class="help grow">章節時間是配音時記下的，已換算成最後的速度。YouTube 要 3 個以上章節、第一個是 00:00 才會顯示。</span><button type="button" class="btn ghost sm" data-act="pub-copy-desc">${ICON.copy}複製</button></div></div>
+      <div class="field"><label for="pub-tags">標籤（用逗號分開）</label><textarea id="pub-tags" class="inp" rows="3">${esc((f.tags || []).join(', '))}</textarea>
+        <div class="row"><span class="help grow">YouTube 標籤合計最多 500 個字元。</span><button type="button" class="btn ghost sm" data-act="pub-copy-tags">${ICON.copy}複製</button></div></div>
+      <div class="row" style="justify-content:flex-end">${f.edited ? `<span class="badge ok">已確認 ${esc(f.saved_at || '')}</span>` : '<span class="muted sm">還沒確認</span>'}
+        <button type="button" class="btn primary" data-act="pub-save">確認上架資料</button></div>
+      <span class="help">確認後會存成影片資料夾 youtube 裡的「上架資料.txt」。</span></section>
+    ${uploadPanel()}`;
+}
+
+function nextSlot() {
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(20, 0, 0, 0);
+  const z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T20:00`;
+}
+
+function uploadPanel() {
+  const p = S.proj, pb = p.publish, up = pb.upload, y = S.ytAuth;
+  if (y === undefined) { call('yt_status').then(r => { S.ytAuth = r; render(); }).catch(() => { }); }
+  const hasThumb = p.youtube && p.youtube.thumbs.some(t => t.chosen);
+  const need = [!p.status.video && '影片還沒合成（⑤ 影片）', !(y && y.logged_in) && 'YouTube 還沒登入'].filter(Boolean);
+  const done = up ? `<div class="okbar"><strong>已上傳</strong> ${esc(up.uploaded_at)}${up.publish_at ? ' · 排程公開 ' + esc(up.publish_at) : ''}
+      <button type="button" class="linkbtn" data-url="${esc(up.studio)}">打開 YouTube 工作室</button>${up.locked ? `<br><span class="warn sm">${esc(up.locked)}</span>` : ''}${up.note ? `<br><span class="muted sm">${esc(up.note)}</span>` : ''}</div>` : '';
+  const rej = pb.rejected ? `<div class="warnbar">已退回（${esc(pb.rejected.time)}）：${esc(pb.rejected.reason || '沒有寫原因')}</div>` : '';
+  return `<section class="panel"><div class="row"><h3>上傳到 YouTube</h3><span class="grow"></span>
+      ${y ? (y.logged_in ? `<span class="pill ok">${esc(y.channel || '已登入')}</span>` : '<span class="pill">尚未登入</span>') : ''}
+      <button type="button" class="btn ghost sm" data-act="yt-auth">YouTube 登入設定</button></div>
+    ${done}${rej}
+    <div class="row" style="gap:12px;align-items:flex-end">
+      <div class="field" style="margin:0"><label for="up-priv">公開方式</label><select id="up-priv">
+        <option value="schedule">排程公開</option><option value="private">私人</option><option value="unlisted">不公開</option><option value="public">立即公開</option></select></div>
+      <div class="field" style="margin:0"><label for="up-when">排程時間</label><input type="datetime-local" id="up-when" value="${esc(S._upWhen || nextSlot())}"></div>
+      <span class="grow"></span>
+      <button type="button" class="btn" data-act="pub-reject" ${busy() ? 'disabled' : ''}>退回</button>
+      <button type="button" class="btn primary" data-act="pub-upload" ${busy() || need.length ? 'disabled' : ''}>${ICON.check}通過並上傳</button></div>
+    <span class="help">${need.length ? '還不能上傳：' + need.join('、') + '。' : `會用上面的標題、說明欄、標籤和${hasThumb ? '選好的首圖' : '（還沒選首圖，YouTube 會自動擷取畫面）'}上傳。`}
+      API 專案還沒通過 Google 審核時，影片會被鎖成「私人」，需要到 YouTube 工作室手動設定排程。</span></section>`;
+}
+
+async function uploadNow() {
+  const priv = $('#up-priv').value, when = $('#up-when').value;
+  if (priv === 'schedule' && !when) return toast('請設定排程時間', 'err');
+  S._upWhen = when;
+  const msg = priv === 'schedule' ? `確定通過並上傳嗎？會排程在 ${when.replace('T', ' ')} 公開。` : '確定通過並上傳嗎？';
+  if (!(await confirmDialog(msg))) return;
+  startRun('upload', { title: $('#pub-title').value, description: $('#pub-desc').value, tags: $('#pub-tags').value, privacy: priv, publish_at: when });
+}
+
+async function rejectNow() {
+  openModal(`<h3>退回這支影片</h3><div class="field"><label for="rj-why">退回原因（例如：第 3 章圖片要換、標題太長）</label><textarea id="rj-why" rows="3"></textarea></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="rj-x">取消</button><button type="button" class="btn primary" id="rj-ok">退回</button></div>`);
+  $('#rj-x').onclick = closeModal;
+  $('#rj-ok').onclick = async () => { try { await call('publish_reject', S.proj.name, $('#rj-why').value); closeModal(); await refreshProject(); toast('已退回'); render(); } catch (e) { } };
+}
+
+async function ytAuthDialog() {
+  let y; try { y = await call('yt_status'); } catch (e) { return; }
+  S.ytAuth = y;
+  openModal(`<h3>YouTube 上傳設定</h3>
+    <div class="field"><span class="lab">1. client_secret.json</span><div class="row">${y.client ? '<span class="pill ok">已設定</span>' : '<span class="pill">尚未設定</span>'}<span class="grow"></span>
+      <button type="button" class="btn sm" id="ya-client">選擇 client_secret.json</button></div>
+      <span class="help">可以直接用可可餅乾熊工具資料夾裡的那一份。沒有的話：Google Cloud → API 和服務 → 啟用 YouTube Data API v3 → 憑證 → 建立「OAuth 用戶端 ID」（電腦版應用程式）→ 下載 JSON。</span></div>
+    <div class="field"><span class="lab">2. 登入頻道</span><div class="row">${y.logged_in ? `<span class="pill ok">${esc(y.channel || '已登入')}</span>` : '<span class="pill">尚未登入</span>'}<span class="grow"></span>
+      ${y.logged_in ? '<button type="button" class="btn ghost sm" id="ya-out">登出</button>' : ''}<button type="button" class="btn sm" id="ya-in" ${y.client ? '' : 'disabled'}>${y.logged_in ? '換個頻道重新登入' : '登入 YouTube'}</button></div>
+      <span class="help">會打開瀏覽器：選要上傳的頻道（例如 goodnightstory.co）。出現「Google 尚未驗證這個應用程式」是正常的，按「進階」→「前往…」→ 允許。</span></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="ya-x">關閉</button></div>`, true);
+  const again = () => ytAuthDialog().then(render);
+  $('#ya-x').onclick = () => { closeModal(); render(); };
+  $('#ya-client').onclick = async () => { try { const r = await call('pick_file', 'json'); if (!r.path) return; await call('yt_set_client', r.path); toast('已設定 client_secret.json', 'ok'); again(); } catch (e) { } };
+  if ($('#ya-out')) $('#ya-out').onclick = async () => { try { await call('yt_logout'); again(); } catch (e) { } };
+  $('#ya-in').onclick = async () => { toast('請在瀏覽器裡完成登入…'); try { const r = await call('yt_login'); toast(`已登入：${r.channel || 'YouTube'}`, 'ok'); again(); } catch (e) { } };
+}
+
 function pagePublish() {
   const p = S.proj, y = p.youtube;
-  const gen = `<button type="button" class="btn ${y ? '' : 'primary'}" data-act="yt-gen" ${busy() ? 'disabled' : ''}>${y ? '重新產生首圖畫面' : '產生首圖'}</button>`;
-  if (!y) return pageHead(6, '首圖', 'AI 依影片內容畫 3 張 YouTube 首圖（縮圖），標語可以自己改。這一步可以跳過。', gen) +
-    `<div class="empty-card"><strong>還沒有首圖</strong><span class="muted">會生成 3 張首圖畫面（花 3 張圖的生圖費用），再寫上標語。不需要首圖的話，影片完成就可以直接上傳了。</span>${gen}</div>`;
+  const n = y ? y.thumbs.length : 5;
+  const gen = `<button type="button" class="btn ${y ? '' : 'primary'}" data-act="${y ? 'yt-gen' : 'yt-gen5'}" ${busy() ? 'disabled' : ''}>${y ? '重新產生首圖畫面' : '產生 5 張首圖'}</button>`;
+  if (!y) return pageHead(6, '上架', '挑標題、確認說明欄與標籤，再選一張首圖。', gen) + `<div class="col">${publishPanel()}
+    <div class="empty-card"><strong>還沒有首圖</strong><span class="muted">會生成 5 張首圖畫面（花 5 張圖的生圖費用），每張寫上不同的大字。</span>${gen}</div></div>`;
   const thumbs = y.thumbs.map(t => `<div class="yth ${t.chosen ? 'on' : ''}">
       ${t.img ? `<button type="button" class="im" style="background-image:url('${t.img}')" data-yt-thumb="${t.no}" aria-label="選擇首圖 ${t.no}"></button>` : `<div class="im"><span class="fail"><span>${esc(t.error || '生成失敗')}</span></span></div>`}
       <div class="row"><span class="badge ${t.chosen ? 'ok' : ''}">${t.chosen ? '已選擇' : '首圖 ' + t.no}</span><input type="text" class="inp grow" data-hook="${t.no}" value="${esc(t.hook)}" aria-label="首圖 ${t.no} 標語"></div></div>`).join('');
-  return pageHead(6, '首圖', '點一張當作這支影片的首圖。選好的首圖存成影片資料夾 youtube 裡的「首圖.jpg」。',
+  return pageHead(6, '上架', `挑標題、確認說明欄與標籤，再點一張首圖（共 ${n} 張）。選好的首圖存成影片資料夾 youtube 裡的「首圖.jpg」。`,
       `<button type="button" class="btn ghost sm" data-act="open-yt">${ICON.folder}打開資料夾</button><button type="button" class="btn ghost sm" data-act="export">匯出到…</button>${gen}`) +
     `<div class="col">
+      ${publishPanel()}
       <section class="panel"><div class="row"><h3>選一張首圖</h3><span class="muted sm">標語想自己換行就打「/」；改完在下面預覽，按「套用到所有首圖」（不花錢）</span></div>
         <div class="yths">${thumbs}</div></section>
       ${thumbStylePanel()}</div>`;
+}
+
+async function publishSave() {
+  try {
+    await call('publish_save', S.proj.name, $('#pub-title').value, $('#pub-desc').value, $('#pub-tags').value);
+    await refreshProject(); toast('已確認上架資料', 'ok'); render();
+  } catch (e) { }
+}
+
+/* ① 旁白：貼稿配音的影片（還沒有音檔） */
+function dubPanel(d) {
+  const run = running('dub');
+  const chap = d.chapters.length ? `<ol class="sm" style="margin:6px 0 0 18px">${d.chapters.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<span class="muted sm">（稿件沒有【】章節標題）</span>';
+  return `<section class="panel"><div class="row"><h3>AI 配音</h3><span class="grow"></span>
+      ${run ? '<span class="badge">配音中</span>' : d.pending ? '<span class="badge">Kaggle 上有未取回的配音</span>' : ''}</div>
+    <p class="muted" style="margin:0">稿件 ${d.chars} 字，預計 Kaggle 約 ${d.minutes} 分鐘。【】標題不念，只記成章節：</p>${chap}
+    <div class="row" style="margin-top:10px"><button type="button" class="btn primary" data-act="dub-run" ${busy() ? 'disabled' : ''}>${d.pending ? '取回配音結果' : '開始 AI 配音'}</button>
+      <button type="button" class="btn ghost sm" data-act="import-audio">改用自己的音檔</button></div>
+    <span class="help">完成後會自動匯入音檔與字幕、切分場景，寫好標題／說明欄／標籤並產生 5 張首圖，然後跳到「⑥ 上架」讓你審核。</span></section>`;
+}
+
+/* 貼稿配音：先確認設定，再開新影片視窗 */
+async function dubStart() {
+  let t; try { t = await call('tts_status'); } catch (e) { return; }
+  if (!t.ready) { toast('先設定 Kaggle 金鑰與配音的參考音', 'err'); return ttsDialog(true); }
+  return newVideoDialog(null, true);
+}
+
+/* 設定 → AI 配音 */
+async function ttsDialog(thenDub) {
+  let t; try { t = await call('tts_status'); } catch (e) { return; }
+  openModal(`<h3>AI 配音設定（Kaggle 免費 GPU）</h3>
+    <div class="field"><span class="lab">1. Kaggle 帳號</span>
+      <div class="row">${t.key_set ? `<span class="pill ok">${esc(t.kaggle_user)} · ${esc(t.key_mask)}</span>` : '<span class="pill">尚未設定</span>'}<span class="grow"></span>
+        <button type="button" class="linkbtn" id="tt-url">取得 kaggle.json</button><button type="button" class="btn sm" id="tt-json">選擇 kaggle.json</button></div>
+      <div class="row" style="margin-top:6px"><input type="text" id="tt-user" class="inp" style="width:150px" placeholder="Kaggle 使用者名稱" value="${esc(t.kaggle_user)}" aria-label="Kaggle 使用者名稱">
+        <input type="password" id="tt-token" class="inp grow" placeholder="或貼上 API Token（KGAT_ 開頭）" aria-label="Kaggle API Token"><button type="button" class="btn sm" id="tt-tok">保存 Token</button></div>
+      <span class="help">兩種都可以：Kaggle → 右上角頭像 → Settings → API Tokens，按「Generate New Token」複製貼到上面；或按「Create Legacy API Key」下載 kaggle.json 再選擇。金鑰會加密保存在這台電腦。<br>帳號需要先做手機驗證才能用 GPU；配音時 Kaggle 網頁上不要開著另一個 GPU 筆記本。</span></div>
+    <div class="field"><span class="lab">2. 聲音（參考音）</span>
+      <div class="row">${t.ref_audio ? `<span class="pill ok">${esc(t.ref_audio)}</span>` : '<span class="pill">尚未選擇</span>'}<span class="grow"></span><button type="button" class="btn sm" id="tt-voice">選擇參考音</button></div>
+      <label for="tt-text" class="sm">參考音裡念的文字（要一字不差）</label>
+      <textarea id="tt-text" rows="3">${esc(t.ref_text)}</textarea>
+      <span class="help">每一篇都會複製這段參考音的聲音，所以聲音固定。參考音 5～15 秒、清楚沒有背景音最好。</span></div>
+    <div class="row" style="gap:14px;align-items:flex-start">
+      <div class="field" style="margin:0;width:150px"><label for="tt-speed">語速（倍）</label><input type="number" id="tt-speed" step="0.05" min="0.7" max="1.6" value="${t.speed}"></div>
+      <div class="field grow" style="margin:0"><label for="tt-fix">讀音修正（每行「原字=念法」，只影響配音、不影響字幕）</label><textarea id="tt-fix" rows="4">${esc(t.reading_fix)}</textarea></div></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="tt-x">關閉</button><button type="button" class="btn primary" id="tt-save">儲存</button></div>`, true);
+  const reopen = async () => { await ttsDialog(thenDub); };
+  $('#tt-x').onclick = closeModal;
+  $('#tt-url').onclick = () => call('open_url', 'https://www.kaggle.com/settings');
+  $('#tt-json').onclick = async () => { try { const r = await call('pick_file', 'json'); if (!r.path) return; await call('tts_set_kaggle', r.path); toast('已保存 Kaggle 金鑰', 'ok'); reopen(); } catch (e) { } };
+  $('#tt-tok').onclick = async () => { try { await call('tts_set_token', $('#tt-user').value, $('#tt-token').value); toast('已保存 Kaggle 金鑰', 'ok'); reopen(); } catch (e) { } };
+  $('#tt-voice').onclick = async () => { try { const r = await call('pick_file', 'audio'); if (!r.path) return; await call('tts_set_voice', r.path, $('#tt-text').value); toast('已設定參考音', 'ok'); reopen(); } catch (e) { } };
+  $('#tt-save').onclick = async () => {
+    try {
+      const r = await call('tts_save', { ref_text: $('#tt-text').value.trim(), speed: Number($('#tt-speed').value) || 1.2, reading_fix: $('#tt-fix').value });
+      toast('已儲存 AI 配音設定', 'ok');
+      if (thenDub && r.ready) return newVideoDialog(null, true);
+      closeModal();
+    } catch (e) { }
+  };
 }
 
 /* ---------- 事件 ---------- */
@@ -918,6 +1069,7 @@ async function onClick(e) {
     if (d.delRef) { await call('delete_reference', d.delRef); await refreshState(); render(); return; }
     if (d.cuePlay != null) return playCue(Number(d.cuePlay));
     if (d.tpno) { S.thumbNo = Number(d.tpno); render(); return thumbPreview(0); }
+    if (d.pubTitle != null) { $('#pub-title').value = S.proj.publish.titles[Number(d.pubTitle)]; document.querySelectorAll('[data-pub-title]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (d.ytThumb) { await call('youtube_pick', S.proj.name, Number(d.ytThumb)); await refreshProject(); toast('已選擇首圖'); return render(); }
     if (d.copy != null) return copyText(d.copy);
     if (d.copyEl) return copyText($('#' + d.copyEl).value);
@@ -927,6 +1079,17 @@ async function onClick(e) {
       case 'settings': return settingsDialog();
       case 'video-settings': return videoSettingsDialog();
       case 'new-project': { const r = await call('pick_file', 'audio'); if (r.path) await newVideoDialog(r.path); return; }
+      case 'new-dub': return dubStart();
+      case 'dub-run': return startRun('dub', { samples: false });
+      case 'pub-gen': return startRun('publish');
+      case 'pub-save': return publishSave();
+      case 'pub-upload': return uploadNow();
+      case 'pub-reject': return rejectNow();
+      case 'yt-auth': return ytAuthDialog();
+      case 'pub-copy-title': return copyText($('#pub-title').value);
+      case 'pub-copy-desc': return copyText($('#pub-desc').value);
+      case 'pub-copy-tags': return copyText($('#pub-tags').value);
+      case 'yt-gen5': return startRun('youtube', { mode: 'all', variants: 5 });
       case 'import-audio': return importAudio();
       case 'import-srt': return importSrt();
       case 'style-from-image': { const r = await call('pick_file', 'image'); if (r.path) await styleFromImage(r.path); return; }
@@ -938,6 +1101,7 @@ async function onClick(e) {
       case 'open-project-music': return call('open', 'project_music', S.proj.name);
       case 'license': return licenseDialog();
       case 'open-video': return call('open', 'video', S.proj.name);
+      case 'video-loc': return call('open', 'video_location', S.proj.name);
       case 'export': return call('export_outputs', S.proj.name).then(r => { if (r && !r.cancelled) toast(`已匯出 ${r.count} 個檔案到「${r.folder}」`); }).catch(() => {});
       case 'open-yt': return call('open', 'youtube', S.proj.name);
       case 'open-images': return call('open', 'images', S.proj.name);
@@ -1191,7 +1355,7 @@ async function startRunConfirm(step, q, args) { if (await confirmDialog(q)) retu
 
 async function startRun(step, args) {
   const g = (S.st.providers || []).find(p => p.id === 'gemini');
-  if (!(g && g.key_set) && ['describe', 'story', 'youtube', 'auto'].includes(step)) {
+  if (!(g && g.key_set) && ['describe', 'story', 'youtube', 'auto', 'dub', 'publish'].includes(step)) {
     toast('這一步需要 Gemini API 金鑰，請先到「設定」貼上。', 'err'); return settingsDialog();
   }
   if (['samples', 'compare', 'bulk', 'regen', 'approve_bulk'].includes(step) && S.est && S.est.key_set === false) {
@@ -1218,7 +1382,8 @@ async function importSrt(path) {
 
 async function ytGenerate() {
   if (!S.proj.youtube) return startRun('youtube', { mode: 'all' });
-  if (await confirmDialog('重新產生會重新構思並生成 3 張首圖畫面（花 3 張圖的生圖費用），目前的首圖會被取代。確定嗎？')) startRun('youtube', { mode: 'all' });
+  const n = S.proj.youtube.thumbs.length || 3;
+  if (await confirmDialog(`重新產生會重新構思並生成 ${n} 張首圖畫面（花 ${n} 張圖的生圖費用），目前的首圖會被取代。確定嗎？`)) startRun('youtube', { mode: 'all', variants: n });
 }
 
 function syncDrawer() {
@@ -1257,7 +1422,7 @@ async function pollJob() {
   if (atBottom) log.scrollTop = log.scrollHeight;
   if (j.prompt && j.prompt.id !== S.lastPrompt) { S.lastPrompt = j.prompt.id; promptDialog(j.prompt); }
   // 生圖、寫描述進行中：每幾秒更新一次畫面，讓完成的圖片與描述陸續出現
-  if (!j.done && S.proj && ['samples', 'regen', 'describe', 'bulk', 'approve_bulk', 'auto'].includes(j.step) && Date.now() - (S._lastLive || 0) > 4000 && !$('#modal:not(.hidden)')) {
+  if (!j.done && S.proj && ['samples', 'regen', 'describe', 'bulk', 'approve_bulk', 'auto', 'dub'].includes(j.step) && Date.now() - (S._lastLive || 0) > 4000 && !$('#modal:not(.hidden)')) {
     S._lastLive = Date.now(); const active = document.activeElement;
     if (!(active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT'))) { await refreshProject(); render(); }
   }
@@ -1270,6 +1435,8 @@ async function pollJob() {
       if (S.proj) {
         await refreshProject(true);
         if (!j.error && j.step === 'auto') S.step = 'images';
+        if (!j.error && j.step === 'dub') S.step = 'publish';
+        if (j.step === 'upload') S.ytAuth = undefined;
         if (!j.error && ['transcribe', 'import_srt'].includes(j.step)) S.step = 'subs';
       }
       if (S.view === 'home') await refreshProjects();
@@ -1288,8 +1455,9 @@ $('#job-toggle').onclick = () => {
 };
 
 /* ---------- 新影片設定 ---------- */
-async function newVideoDialog(audio) {
+async function newVideoDialog(audio, dub) {
   const d = await call('new_video_defaults', audio);
+  if (dub) { d.content_type = 'knowledge'; d.name = d.name.replace(/_影片$/, '_AI配音'); }
   const st = S.st, m = d.money;
   S._newSrt = null;
   const provLabel = Object.fromEntries((st.providers || []).map(p => [p.id, p]));
@@ -1298,7 +1466,9 @@ async function newVideoDialog(audio) {
   const opts = Object.entries(groups).map(([pid, ms]) => `<optgroup label="${esc((provLabel[pid] || {}).label || pid)}${(provLabel[pid] || {}).key_set ? '' : '（尚未設定金鑰）'}">${ms.map(x =>
     `<option value="${esc(x.id)}" ${x.id === d.model ? 'selected' : ''}>${esc(x.label || x.id)}</option>`).join('')}</optgroup>`).join('');
   openModal(`<h3>新影片設定</h3>
-    <p class="help" style="margin:0">${esc(audio.split(/[\\/]/).pop())}${d.duration ? ' · 長度 ' + fmt(d.duration) : ''}。這些設定只套用在這支影片，之後也可以按右上角「影片設定」修改。</p>
+    ${dub ? `<div class="field" style="margin:0"><label for="nv-script">稿件（單獨一行的【標題】不念，會變成章節）</label>
+      <textarea id="nv-script" rows="9" placeholder="把整篇稿件貼在這裡"></textarea><span class="help" id="nv-outline">貼上稿件後會顯示字數、章節與預計時間。</span></div>`
+      : `<p class="help" style="margin:0">${esc(audio.split(/[\\/]/).pop())}${d.duration ? ' · 長度 ' + fmt(d.duration) : ''}。這些設定只套用在這支影片，之後也可以按右上角「影片設定」修改。</p>`}
     <div class="field" style="margin:0"><label for="nv-name">影片名稱</label><input type="text" id="nv-name" value="${esc(d.name)}"></div>
     <div class="field" style="margin:0"><span class="lab">內容類型</span><div class="ctypes" id="nv-types">${d.content_types.map(t => `<button type="button" class="ctype ${t.id === d.content_type ? 'on' : ''}" data-nv-type="${esc(t.id)}">
       <strong>${esc(t.label)}</strong><span class="muted sm">${esc(t.desc)}</span></button>`).join('')}</div>
@@ -1306,7 +1476,7 @@ async function newVideoDialog(audio) {
     <div class="row" style="gap:14px;align-items:flex-end">
       <div class="field grow" style="margin:0"><label for="nv-people">畫面裡的人物</label><select id="nv-people">${d.people_opts.map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')}</select></div>
       <div class="field" style="margin:0;width:170px"><label for="nv-sec">每張圖大約幾秒</label><input type="number" id="nv-sec" min="3" max="120" step="1"></div></div>
-    <div class="field" style="margin:0"><span class="lab">字幕來源</span>
+    <div class="field" style="margin:0;${dub ? 'display:none' : ''}"><span class="lab">字幕來源</span>
       <div class="row"><label class="opt grow"><input type="radio" name="nv-src" value="asr" checked><span>語音辨識（自動產生）</span></label>
       <label class="opt grow" data-drop="newsrt"><input type="radio" name="nv-src" value="srt" id="nv-src-srt"><span>匯入 SRT：<span id="nv-srt-name" class="muted">拖曳或點這裡選擇</span></span></label></div></div>
     <div class="field" style="margin:0"><span class="lab">插畫風格</span><div class="mini-styles six" id="nv-styles">${st.styles.map(s => `<button type="button" class="style-card small ${s.id === d.style ? 'on' : ''}" data-nv-style="${esc(s.id)}">
@@ -1319,9 +1489,12 @@ async function newVideoDialog(audio) {
     <div class="toggle" style="margin:0"><span>先生成樣張確認畫風</span><input type="checkbox" id="nv-samples" ${d.skip_samples ? '' : 'checked'} aria-label="先生成樣張"></div>
     <div class="toggle" style="margin:0"><span>字幕燒進影片</span><input type="checkbox" id="nv-burn" ${d.burn ? 'checked' : ''} aria-label="字幕燒進影片"></div>
     <label class="row sm"><input type="checkbox" id="nv-default"> 把這些設定存成之後新影片的預設值</label>
-    <div class="row"><span class="help grow">「自動跑到樣張」會依序完成字幕、切分場景、畫面描述、樣張（沒超過預算就不再詢問），你可以先去忙別的。</span></div>
+    ${dub ? `<div class="toggle" style="margin:0"><span>上架資料做完後，接著寫畫面描述、跑到樣張</span><input type="checkbox" id="nv-dub-samples" aria-label="接著跑到樣張"></div>
+    <div class="row"><span class="help grow">按「開始 AI 配音」後會送到 Kaggle 配音，完成後自動匯入字幕、切場景，寫好 5 個標題、說明欄（含章節時間）、標籤和 5 張首圖，再跳到「⑥ 上架」讓你審核。可以先去忙別的。</span></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="nv-x">取消</button><button type="button" class="btn primary" id="nv-dub">開始 AI 配音</button></div>`
+    : `<div class="row"><span class="help grow">「自動跑到樣張」會依序完成字幕、切分場景、畫面描述、樣張（沒超過預算就不再詢問），你可以先去忙別的。</span></div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="nv-x">取消</button>
-      <button type="button" class="btn" id="nv-go">開始</button><button type="button" class="btn primary" id="nv-auto">自動跑到樣張</button></div>`, true);
+      <button type="button" class="btn" id="nv-go">開始</button><button type="button" class="btn primary" id="nv-auto">自動跑到樣張</button></div>`}`, true);
   let style = d.style, ctype = d.content_type;
   const applyType = () => { const t = d.content_types.find(x => x.id === ctype) || d.content_types[0], df = t.defaults;
     $('#nv-people').value = df.people; $('#nv-sec').value = df.target_sec; $('#nv-burn').checked = df.burn;
@@ -1332,7 +1505,7 @@ async function newVideoDialog(audio) {
   const fillRes = () => { const mm = st.models.image.find(x => x.id === $('#nv-model').value) || {}; const cur = $('#nv-res').value || d.resolution;
     $('#nv-res').innerHTML = (mm.resolutions || ['1K']).map(r => `<option ${r === cur ? 'selected' : ''}>${r}</option>`).join(''); };
   const est = async () => {
-    try { const r = await call('new_video_estimate', d.duration, $('#nv-model').value, $('#nv-res').value, Number($('#nv-sec').value) || null);
+    try { const r = await call('new_video_estimate', dub ? (S._dubSec || null) : d.duration, $('#nv-model').value, $('#nv-res').value, Number($('#nv-sec').value) || null);
       const b = Number($('#nv-budget').value) || 0, over = r.total != null && r.total > b;
       $('#nv-est').innerHTML = r.scenes ? `依旁白長度，約 <strong>${r.scenes}</strong> 個場景，圖片費用預估 <strong>${esc(r.text)}</strong>（含樣張與約三成重生）${over ? '<br><span class="warnline">超過預算上限，生成時會再詢問。</span>' : ''}`
         : `圖片費用：${esc(r.text)}`; } catch (e) { $('#nv-est').textContent = ''; }
@@ -1342,7 +1515,16 @@ async function newVideoDialog(audio) {
   $('#nv-res').onchange = est; $('#nv-budget').oninput = () => { clearTimeout(S._be); S._be = setTimeout(est, 300); };
   $('#nv-styles').onclick = ev => { const b = ev.target.closest('[data-nv-style]'); if (!b) return; style = b.dataset.nvStyle;
     document.querySelectorAll('[data-nv-style]').forEach(x => x.classList.toggle('on', x === b)); };
-  $('#nv-src-srt').closest('label').onclick = async ev => { if (S._newSrt || ev.target.tagName === 'INPUT' && S._newSrt) return; ev.preventDefault();
+  if (dub) {
+    S._dubSec = null;
+    const outline = async () => { const txt = $('#nv-script').value; if (!txt.trim()) return;
+      try { const r = await call('tts_outline', txt); S._dubSec = Math.round(r.chars / 6);
+        const h = (txt.match(/^\s*[【\[]\s*(.+?)\s*[】\]]\s*$/m) || [])[1];
+        if (h && /_AI配音$/.test($('#nv-name').value)) $('#nv-name').value = $('#nv-name').value.replace(/AI配音$/, h.split(/[｜|]/).pop().replace(/[\\/:*?"<>|？！，。「」]/g, '').slice(0, 20));
+        $('#nv-outline').innerHTML = `${r.chars} 字 · ${r.chapters.length} 個章節（不念）· 影片約 ${fmt(S._dubSec)} · Kaggle 約 ${r.minutes} 分鐘`; est(); } catch (e) { } };
+    $('#nv-script').oninput = () => { clearTimeout(S._ol); S._ol = setTimeout(outline, 400); };
+  }
+  if (!dub) $('#nv-src-srt').closest('label').onclick = async ev => { if (S._newSrt || ev.target.tagName === 'INPUT' && S._newSrt) return; ev.preventDefault();
     const r = await call('pick_file', 'srt'); if (r.path) { S._newSrt = r.path; $('#nv-srt-name').textContent = r.path.split(/[\\/]/).pop(); $('#nv-src-srt').checked = true; } };
   $('#nv-x').onclick = closeModal;
   const create = async auto => {
@@ -1358,6 +1540,21 @@ async function newVideoDialog(audio) {
     if (auto) return startRun('auto', useSrt ? { srt: S._newSrt } : {});
     if (useSrt) return startRun('import_srt', { path: S._newSrt });
   };
+  if (dub) {
+    $('#nv-dub').onclick = async () => {
+      const script = $('#nv-script').value;
+      if (!script.trim()) return toast('請先貼上稿件', 'err');
+      const opts = { name: $('#nv-name').value, script, style, model: $('#nv-model').value, resolution: $('#nv-res').value,
+        budget: Number($('#nv-budget').value), skip_samples: !$('#nv-samples').checked, burn: $('#nv-burn').checked, as_default: $('#nv-default').checked,
+        content_type: ctype, people: $('#nv-people').value, target_sec: Number($('#nv-sec').value) || null };
+      let r; try { r = await call('create_dub_video', opts); } catch (e) { return; }
+      const more = $('#nv-dub-samples').checked;
+      closeModal();
+      await go('project', r.name, 'voice');
+      return startRun('dub', { samples: more });
+    };
+    return;
+  }
   $('#nv-go').onclick = () => create(false);
   $('#nv-auto').onclick = () => create(true);
 }
@@ -1484,7 +1681,9 @@ function settingsDialog() {
   openModal(`<h3>設定</h3>
     <div class="field"><span class="lab">API 金鑰</span>${rows}
       <span class="help">金鑰會加密保存在這台電腦的${esc(st.keystore || '系統金鑰管理')}，只會直接送到各家服務。建議為這個工具建專用金鑰，並設定每日用量上限。</span></div>
-    <div class="field"><label for="lm2">文字模型（寫畫面描述、內容設定、首圖標語）</label><select id="lm2">${st.models.llm.map(x =>
+    <div class="field"><span class="lab">YouTube 上傳</span><div class="row"><span class="muted sm grow">client_secret.json 與登入要上傳的頻道</span><button type="button" class="btn sm" id="o-yt">YouTube 登入設定</button></div></div>
+    <div class="field"><span class="lab">AI 配音（Kaggle）</span><div class="row"><span class="muted sm grow">貼稿配音用的 Kaggle 金鑰、參考音、語速與讀音修正</span><button type="button" class="btn sm" id="o-tts">AI 配音設定</button></div></div>
+    <div class="field"><label for="lm2">文字模型（寫畫面描述、內容設定、首圖標語、上架文案）</label><select id="lm2">${st.models.llm.map(x =>
       `<option value="${esc(x.id)}" ${x.id === st.llm ? 'selected' : ''}>${esc(x.label || x.id)}</option>`).join('')}</select></div>
     <div class="row" style="gap:14px;align-items:flex-end">
       <div class="field" style="margin:0"><label for="cur">顯示費用的幣別</label><select id="cur">${m.currencies.map(c => `<option value="${c.code}" ${c.code === m.currency ? 'selected' : ''}>${c.code}（${esc(c.symbol)}）</option>`).join('')}</select></div>
@@ -1514,6 +1713,8 @@ function settingsDialog() {
   $('#lm2').onchange = async ev => { await call('save_settings', 'llm', { model: ev.target.value }); await refreshState(); toast('已更換文字模型'); render(); };
   $('#s-close').onclick = closeModal;
   $('#o-proj').onclick = () => call('open', 'projects_root');
+  $('#o-tts').onclick = () => ttsDialog(false);
+  $('#o-yt').onclick = () => ytAuthDialog();
   $('#o-data').onclick = () => call('open', 'data');
   $('#o-logs').onclick = () => call('open', 'logs');
   const lb = document.querySelector('#modal-card [data-act=license]'); if (lb) lb.onclick = () => licenseDialog();

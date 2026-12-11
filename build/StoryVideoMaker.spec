@@ -48,7 +48,7 @@ hiddenimports += [p.stem for p in ENGINE.glob("*.py")]
 hiddenimports += [f"image_providers.{p.stem}" for p in (ENGINE / "image_providers").glob("*.py")]
 hiddenimports += ["image_providers"]
 MAC = sys.platform == "darwin"
-pkgs = ["faster_whisper", "ctranslate2", "opencc", "jieba", "pypinyin", "webview", "imageio_ffmpeg", "tokenizers",
+pkgs = ["faster_whisper", "ctranslate2", "opencc", "jieba", "pypinyin", "webview", "imageio_ffmpeg", "tokenizers", "kagglesdk", "googleapiclient", "google_auth_oauthlib",
         "onnxruntime"]
 pkgs += ["clr_loader", "pythonnet"] if not MAC else []
 for pkg in pkgs:

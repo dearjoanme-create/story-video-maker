@@ -283,6 +283,23 @@ class _Cancelled(Exception):
 RUNNER = Runner()
 
 
+def reveal_path(p):
+    """在檔案總管裡打開所在的資料夾，並選取這個檔案。"""
+    p = Path(p)
+    import subprocess
+    if sys.platform == "win32":
+        subprocess.Popen(["explorer", "/select,", str(p)])
+    elif sys.platform == "darwin":
+        try:
+            from AppKit import NSWorkspace
+            from Foundation import NSURL
+            NSWorkspace.sharedWorkspace().activateFileViewerSelectingURLs_([NSURL.fileURLWithPath_(str(p))])
+        except Exception:
+            subprocess.Popen(["open", "-R", str(p)])
+    else:
+        open_path(p.parent)
+
+
 def open_path(p):
     p = Path(p)
     if sys.platform == "win32":
@@ -815,7 +832,8 @@ class Api:
                 "has_project_music": bool([f for f in (p.dir / "music").glob("*")]) if (p.dir / "music").exists() else False,
                 "samples": samples, "compare": compare, "acts": acts, "batch_pending": len(pending),
                 "money": self._money(channel_settings(), p), "audio_url": audio_url, "subtitle_source": sub_src,
-                "youtube": self._youtube(p), "preview": self._preview_cfg(p)}
+                "youtube": self._youtube(p), "publish": self._publish(p), "dub": self._dub_info(p),
+                "preview": self._preview_cfg(p)}
 
     def _preview_cfg(self, p):
         """即時預覽需要的設定：運鏡、轉場、結尾漸暗、配樂。"""
@@ -967,6 +985,26 @@ class Api:
                            "error": th.get("art_error", ""), "chosen": th.get("thumb_path") == ch.get("thumb")})
         return {"label": meta.get("series_label", ""), "thumbs": thumbs}
 
+    def _publish(self, p):
+        import publish
+        import ytupload
+        d = publish.load(p)
+        if not d:
+            return None
+        d["upload"] = ytupload.uploaded(p)
+        return d
+
+    def _dub_info(self, p):
+        import kaggle_tts
+        sp = kaggle_tts.script_path(p)
+        if not sp.exists():
+            return None
+        chapters, chars = kaggle_tts.outline(sp.read_text(encoding="utf-8"))
+        td = kaggle_tts.tts_dir(p)
+        pend = load_json(td / "pending.json", default={}) if (td / "pending.json").exists() else {}
+        return {"chars": chars, "chapters": chapters, "minutes": kaggle_tts.estimate_minutes(chars),
+                "pending": bool(pend), "url": pend.get("url", ""), "done": (td / "narration.flac").exists()}
+
     @_wrap
     def rename_check(self, name):
         return {"name": safe_project_name(name)}
@@ -1040,6 +1078,7 @@ class Api:
             "srt": ("字幕檔 (*.srt)",),
             "image": ("圖片 (*.png;*.jpg;*.jpeg;*.webp)",),
             "font": ("字型 (*.ttf;*.otf;*.ttc)",),
+            "json": ("Kaggle 金鑰檔 (*.json)",),
             "any": ("所有檔案 (*.*)",),
         }.get(kind, ("所有檔案 (*.*)",))
         res = self._window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False, file_types=types)
@@ -1059,6 +1098,11 @@ class Api:
             target = p.dir / "story.txt"
         elif what == "video" and p:
             target = p.final_video
+        elif what == "video_location" and p:
+            if not p.final_video.exists():
+                raise UserError("影片還沒合成。")
+            reveal_path(p.final_video)
+            return {}
         elif what == "youtube" and p:
             target = p.dir / "youtube"
         elif what == "images" and p:
@@ -1260,8 +1304,54 @@ class Api:
             return "合成影片", lambda: compose.compose(p, allow_missing=bool(args.get("allow_missing")))
         if step == "youtube":
             import youtube
-            return "產生首圖", lambda: youtube.run(p, None, mode=args.get("mode") or "all")
+            return "產生首圖", lambda: youtube.run(p, None, mode=args.get("mode") or "all",
+                                                variants=args.get("variants"))
+        if step == "dub":
+            return "AI 配音＋上架資料", lambda: self._dub(p, bool(args.get("samples")))
+        if step == "publish":
+            import publish
+            return "產生標題與說明欄", lambda: publish.generate(p)
+        if step == "upload":
+            import publish
+            import ytupload
+
+            def go():
+                f = publish.save_final(p, args.get("title"), args.get("description"), args.get("tags"))
+                return ytupload.upload(p, f["title"], f["description"], f["tags"],
+                                       args.get("privacy") or "schedule", args.get("publish_at") or "")
+            return "上傳到 YouTube", go
         raise UserError("不認識的動作。")
+
+    def _dub(self, p, samples=False):
+        """貼稿配音：Kaggle 配音 → 匯入音檔與字幕 → 場景 → 內容設定 → 標題／說明欄／標籤 → 5 張首圖（→ 樣張）。"""
+        import kaggle_tts
+        import publish
+        import srtimport
+        import story as story_mod
+        import youtube
+        from scenes import make_scenes
+        cancelled = lambda: bool(RUNNER.job and RUNNER.job.cancelled)
+        print("【1/5】AI 配音（Kaggle）")
+        td = kaggle_tts.run(p, cancelled)
+        print("\n【2/5】匯入配音與字幕")
+        self._import_audio(p, td / "narration.flac")
+        srtimport.import_srt(p, td / "subtitles.srt")
+        print("\n【3/5】切分場景、產生內容設定")
+        if not p.scenes_json.exists():
+            make_scenes(p)
+        if not story_mod.story_path(p).exists():
+            story_mod.generate(p)
+        print("\n【4/5】標題、說明欄、標籤")
+        publish.generate(p)
+        print("\n【5/5】首圖（5 張）")
+        try:
+            youtube.run(p, None, mode="all", variants=5)
+        except UserError as e:
+            print(f"  ⚠ 首圖沒有完成：{e}（可以之後在「⑥ 上架」重新產生）")
+        if samples:
+            print("\n【接著】畫面描述與樣張")
+            self._auto(p)
+        print("\n✔ 完成！請到「⑥ 上架」挑標題、首圖，確認說明欄與標籤。")
 
     def _auto(self, p, srt=None):
         """字幕 → 場景 → 畫面描述 → 樣張，一路跑完（沒超過預算就不再詢問）。"""
@@ -1346,6 +1436,99 @@ class Api:
         total = None if each is None or n is None else each * n * 1.3   # 含樣張與約三成重生
         return {"scenes": n, "total_usd": total, "total": None if total is None else round(total * m["rate"], 2),
                 "text": common.fmt_money(total, m) if total is not None else "未知"}
+
+    # ----- AI 配音（Kaggle）與上架資料 -----
+    @_wrap
+    def tts_status(self):
+        import kaggle_tts
+        return kaggle_tts.status()
+
+    @_wrap
+    def tts_set_kaggle(self, path):
+        import kaggle_tts
+        user, key = kaggle_tts.parse_kaggle_json(path)
+        if not save_api_key(key, kaggle_tts.KEY_ENV):
+            raise UserError("這台電腦沒辦法加密保存金鑰（找不到系統金鑰管理）。")
+        kaggle_tts.save_cfg({"kaggle_user": user})
+        return kaggle_tts.status()
+
+    @_wrap
+    def tts_set_token(self, user, token):
+        import kaggle_tts
+        user, token = (user or "").strip(), (token or "").strip()
+        if not user or len(token) < 16:
+            raise UserError("請填 Kaggle 使用者名稱和金鑰。")
+        if not save_api_key(token, kaggle_tts.KEY_ENV):
+            raise UserError("這台電腦沒辦法加密保存金鑰（找不到系統金鑰管理）。")
+        kaggle_tts.save_cfg({"kaggle_user": user})
+        return kaggle_tts.status()
+
+    @_wrap
+    def tts_set_voice(self, path, ref_text):
+        import kaggle_tts
+        kaggle_tts.set_voice(path, ref_text)
+        return kaggle_tts.status()
+
+    @_wrap
+    def tts_save(self, values):
+        import kaggle_tts
+        kaggle_tts.save_cfg(values or {})
+        return kaggle_tts.status()
+
+    @_wrap
+    def tts_outline(self, script):
+        import kaggle_tts
+        chapters, chars = kaggle_tts.outline(script)
+        return {"chapters": chapters, "chars": chars, "minutes": kaggle_tts.estimate_minutes(chars)}
+
+    @_wrap
+    def create_dub_video(self, opts):
+        """貼稿配音：建立影片（還沒有音檔）、存稿件，之後由「dub」步驟配音。"""
+        import kaggle_tts
+        script = (opts.get("script") or "").strip()
+        chapters, chars = kaggle_tts.outline(script)
+        if chars < 20:
+            raise UserError("稿件太短了，請貼上完整稿件。")
+        if not kaggle_tts.status()["ready"]:
+            raise UserError("AI 配音還沒設定完成：請先到「設定 → AI 配音」設定 Kaggle 金鑰與參考音。")
+        opts = dict(opts)
+        opts.pop("audio", None)
+        r = self.create_video(opts)
+        if not r.get("ok", True):
+            raise UserError(r.get("error", "建立影片失敗。"))
+        p = Project(r["name"])
+        kaggle_tts.script_path(p).write_text(script + "\n", encoding="utf-8")
+        return r
+
+    @_wrap
+    def publish_reject(self, name, reason):
+        import publish
+        return publish.reject(_project(name), reason)
+
+    @_wrap
+    def yt_status(self):
+        import ytupload
+        return ytupload.status()
+
+    @_wrap
+    def yt_set_client(self, path):
+        import ytupload
+        return ytupload.set_client(path)
+
+    @_wrap
+    def yt_login(self):
+        import ytupload
+        return ytupload.login()
+
+    @_wrap
+    def yt_logout(self):
+        import ytupload
+        return ytupload.logout()
+
+    @_wrap
+    def publish_save(self, name, title, description, tags):
+        import publish
+        return publish.save_final(_project(name), title, description, tags)
 
     @_wrap
     def create_video(self, opts):
